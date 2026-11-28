@@ -1,0 +1,185 @@
+{
+  "parametros": {
+    "llegada_media": 3.0,
+    "llegada_desvio": 0.08333333333333333,
+    "periodo_corte": 45.0,
+    "periodo_limpieza": 240.0,
+    "duracion_limpieza": 15.0,
+    "largo_alfombra": 120.0,
+    "metodo_integracion": "euler",
+    "paso_h": 0.01,
+    "tiempo_fin": 2400.0,
+    "modo": "un_pasajero",
+    "llegada_min": 2.9166666666666665,
+    "llegada_max": 3.0833333333333335
+  },
+  "semilla": 2026,
+  "tiempo_deslizamiento": {
+    "euler_min": 0.76,
+    "rk4_min": 0.72,
+    "exacto_min": 0.7191257583322537,
+    "usado_min": 0.76,
+    "usado_seg": 45.6
+  },
+  "corrida_principal": {
+    "tiempo_deslizamiento_min": 0.76,
+    "cola_maxima": 5,
+    "reloj_cola_maxima_min": 252.2785,
+    "espera_maxima_min": 14.5597,
+    "espera_maxima_mmss": "14' 33.58\"",
+    "persona_espera_maxima": 80,
+    "espera_promedio_min": 0.5835,
+    "personas_llegadas": 799,
+    "personas_atendidas": 799,
+    "cola_promedio_en_el_tiempo": 0.19426,
+    "limpiezas_realizadas": 10,
+    "cortes_45": 53,
+    "cortes_45_que_bloquearon_a_alguien": 0,
+    "en_cola_al_final": 0
+  },
+  "validacion_fila_por_persona": {
+    "cola_maxima": 5,
+    "espera_maxima": 14.559733333333298,
+    "persona_espera_maxima": 80
+  },
+  "replicas": {
+    "replicas": 1000,
+    "cola_maxima_frecuencias": {
+      "5": 827,
+      "6": 173
+    },
+    "cola_maxima_moda": 5,
+    "cola_maxima_media": 5.173,
+    "cola_maxima_absoluta": 6,
+    "espera_maxima_media_min": 14.6006,
+    "espera_maxima_desvio_min": 0.5288,
+    "espera_maxima_IC95_min": [
+      14.5678,
+      14.6334
+    ],
+    "espera_maxima_min_observada": 12.7871,
+    "espera_maxima_max_observada": 15.0
+  },
+  "sensibilidad": [
+    {
+      "modo": "un_pasajero",
+      "metodo": "euler",
+      "h": 0.1,
+      "t_deslizamiento_min": 1.0,
+      "cola_max_corrida": 5,
+      "espera_max_corrida_min": 14.5597,
+      "cola_max_moda_300rep": 5,
+      "cola_max_absoluta_300rep": 6,
+      "espera_max_media_300rep": 14.5881,
+      "espera_max_maxima_300rep": 14.9996
+    },
+    {
+      "modo": "un_pasajero",
+      "metodo": "euler",
+      "h": 0.01,
+      "t_deslizamiento_min": 0.76,
+      "cola_max_corrida": 5,
+      "espera_max_corrida_min": 14.5597,
+      "cola_max_moda_300rep": 5,
+      "cola_max_absoluta_300rep": 6,
+      "espera_max_media_300rep": 14.5818,
+      "espera_max_maxima_300rep": 14.9996
+    },
+    {
+      "modo": "un_pasajero",
+      "metodo": "euler",
+      "h": 0.001,
+      "t_deslizamiento_min": 0.723,
+      "cola_max_corrida": 5,
+      "espera_max_corrida_min": 14.5597,
+      "cola_max_moda_300rep": 5,
+      "cola_max_absoluta_300rep": 6,
+      "espera_max_media_300rep": 14.581,
+      "espera_max_maxima_300rep": 14.9996
+    },
+    {
+      "modo": "un_pasajero",
+      "metodo": "rk4",
+      "h": 0.01,
+      "t_deslizamiento_min": 0.72,
+      "cola_max_corrida": 5,
+      "espera_max_corrida_min": 14.5597,
+      "cola_max_moda_300rep": 5,
+      "cola_max_absoluta_300rep": 6,
+      "espera_max_media_300rep": 14.5809,
+      "espera_max_maxima_300rep": 14.9996
+    },
+    {
+      "modo": "un_pasajero",
+      "metodo": "analitico",
+      "h": "-",
+      "t_deslizamiento_min": 0.7191,
+      "cola_max_corrida": 5,
+      "espera_max_corrida_min": 14.5597,
+      "cola_max_moda_300rep": 5,
+      "cola_max_absoluta_300rep": 6,
+      "espera_max_media_300rep": 14.5809,
+      "espera_max_maxima_300rep": 14.9996
+    },
+    {
+      "modo": "simultaneo",
+      "metodo": "euler",
+      "h": 0.1,
+      "t_deslizamiento_min": 1.0,
+      "cola_max_corrida": 5,
+      "espera_max_corrida_min": 14.5597,
+      "cola_max_moda_300rep": 5,
+      "cola_max_absoluta_300rep": 6,
+      "espera_max_media_300rep": 14.5881,
+      "espera_max_maxima_300rep": 14.9996
+    },
+    {
+      "modo": "simultaneo",
+      "metodo": "euler",
+      "h": 0.01,
+      "t_deslizamiento_min": 0.76,
+      "cola_max_corrida": 5,
+      "espera_max_corrida_min": 14.5597,
+      "cola_max_moda_300rep": 5,
+      "cola_max_absoluta_300rep": 6,
+      "espera_max_media_300rep": 14.5818,
+      "espera_max_maxima_300rep": 14.9996
+    },
+    {
+      "modo": "simultaneo",
+      "metodo": "euler",
+      "h": 0.001,
+      "t_deslizamiento_min": 0.723,
+      "cola_max_corrida": 5,
+      "espera_max_corrida_min": 14.5597,
+      "cola_max_moda_300rep": 5,
+      "cola_max_absoluta_300rep": 6,
+      "espera_max_media_300rep": 14.581,
+      "espera_max_maxima_300rep": 14.9996
+    },
+    {
+      "modo": "simultaneo",
+      "metodo": "rk4",
+      "h": 0.01,
+      "t_deslizamiento_min": 0.72,
+      "cola_max_corrida": 5,
+      "espera_max_corrida_min": 14.5597,
+      "cola_max_moda_300rep": 5,
+      "cola_max_absoluta_300rep": 6,
+      "espera_max_media_300rep": 14.5809,
+      "espera_max_maxima_300rep": 14.9996
+    },
+    {
+      "modo": "simultaneo",
+      "metodo": "analitico",
+      "h": "-",
+      "t_deslizamiento_min": 0.7191,
+      "cola_max_corrida": 5,
+      "espera_max_corrida_min": 14.5597,
+      "cola_max_moda_300rep": 5,
+      "cola_max_absoluta_300rep": 6,
+      "espera_max_media_300rep": 14.5809,
+      "espera_max_maxima_300rep": 14.9996
+    }
+  ]
+}
