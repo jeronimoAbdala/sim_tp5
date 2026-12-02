@@ -29,9 +29,13 @@ nadie. La explicación completa está en **[docs/SOLUCION.md](docs/SOLUCION.md)*
 Requiere Python 3.10 o superior (probado con 3.13; pensado para 3.14 en Windows).
 
 ```bash
-pip install -r requirements.txt
-streamlit run app.py
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
 ```
+
+Se usa `python -m ...` porque en Windows pip suele instalar los comandos `streamlit` y `pytest` en
+una carpeta que no está en el PATH (`...\Python314\Scripts`), y entonces PowerShell no los
+encuentra.
 
 En Windows (PowerShell), si vas a correr scripts que imprimen caracteres especiales:
 

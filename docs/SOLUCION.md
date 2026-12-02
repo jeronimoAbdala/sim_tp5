@@ -436,8 +436,8 @@ con `reloj + tiempo`) y registra una fila del vector de estado.
 ## 12. La aplicación (frontend Streamlit + backend Python)
 
 ```bash
-pip install -r requirements.txt
-streamlit run app.py
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
 ```
 
 En Windows (PowerShell), antes de correr scripts que imprimen caracteres especiales:
