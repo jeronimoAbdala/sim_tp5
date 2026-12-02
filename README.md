@@ -80,27 +80,24 @@ que no haya eventos duplicados y el formato del CSV. Al final borra `__pycache__
 
 ## Contenido del repositorio
 
+El código está separado por concepto (servidor, cola, persona, contadores, eventos, agenda…). El
+mapa completo, con dónde se actualiza cada contador y el recorrido de un evento, está en
+**[docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)**.
+
 ```
-├── app.py                        ← frontend Streamlit
-├── verificar_proyecto.py         ← suite de autocontrol
-├── src/alfombra_magica/          ← backend
-│   ├── parametros.py             datos del problema
-│   ├── distribuciones.py         generador de RND, uniforme, muestras y χ²
-│   ├── modelos.py                Persona, FilaVector, Metricas, nombres de eventos
-│   ├── integracion.py            Euler, Runge-Kutta 4 y solución exacta
-│   ├── motor.py                  motor por eventos con agenda heapq
-│   ├── simulacion.py             fachada del motor (compatibilidad)
-│   ├── tablas.py                 vector de estado -> DataFrame y CSV
-│   ├── por_persona.py            resolución fila-por-persona (misma lógica que el Excel)
-│   ├── montecarlo.py             réplicas independientes
-│   └── graficos.py               gráficos
-├── simular.py                    ← CLI: corre todo y genera resultados/
-├── generar_excel.py              ← construye excel/alfombra_magica.xlsx
-├── excel/alfombra_magica.xlsx    ← solución en Excel (fórmulas vivas)
-├── docs/SOLUCION.md              ← explicación detallada
-├── enunciado/                    ← enunciado original
-├── resultados/                   ← CSV, JSON y gráficos generados
-└── tests/test_modelo.py          ← pruebas unitarias (pytest)
+app.py                         ← arma la página (sólo llama a interfaz/)
+interfaz/                      ← FRONTEND: barra lateral, resumen, muestras y una pestaña por archivo
+src/alfombra_magica/           ← BACKEND
+├── parametros.py              datos del problema
+├── aleatorios/                RND y distribución de las llegadas
+├── deslizamiento/             Euler, RK4 y solución exacta
+├── modelo/                    persona, cola, alfombra (servidor), contadores, eventos, estados
+├── motor/                     agenda (heapq), qué hace cada evento, vector de estado, bucle principal
+├── analisis/                  réplicas, fila por persona, tablas, gráficos
+└── planilla/                  generar el Excel y compararlo con la simulación
+verificar_proyecto.py          ← suite de autocontrol
+simular.py · generar_excel.py  ← línea de comandos
+excel/ · docs/ · resultados/ · tests/ · enunciado/
 ```
 
 ## Línea de comandos (sin la app)

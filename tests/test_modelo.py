@@ -9,10 +9,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from alfombra_magica import (  # noqa: E402
-    Parametros, analitico, euler, rk4, simular, simular_por_persona, resumen_por_persona,
-)
-from alfombra_magica.integracion import derivada  # noqa: E402
+from alfombra_magica import Parametros, simular  # noqa: E402
+from alfombra_magica.analisis.por_persona import resumen_por_persona, simular_por_persona  # noqa: E402
+from alfombra_magica.deslizamiento.integracion import analitico, derivada, euler, rk4  # noqa: E402
 
 P = Parametros()
 

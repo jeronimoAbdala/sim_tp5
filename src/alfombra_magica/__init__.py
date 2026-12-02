@@ -1,16 +1,16 @@
-"""Simulación de la alfombra mágica (Ejercicio 230 – Simulación, UTN FRC)."""
+"""Simulación de la alfombra mágica (Ejercicio 230 – Simulación, UTN FRC).
 
+Mapa del paquete (ver docs/ARQUITECTURA.md):
+    parametros.py   datos del problema
+    aleatorios/     RND y distribuciones
+    deslizamiento/  Euler, RK4 y solución exacta
+    modelo/         persona, cola, alfombra (servidor), contadores, eventos y estados
+    motor/          agenda (heapq), qué hace cada evento, vector de estado y bucle principal
+    analisis/       réplicas, fila por persona, tablas y gráficos
+    planilla/       generar el Excel y compararlo con la simulación
+"""
+
+from .motor import Resultado, minutos_a_mmss, simular
 from .parametros import Parametros
-from .integracion import euler, rk4, analitico, tiempo_deslizamiento
-from .distribuciones import GeneradorRND, uniforme, muestras_tel, prueba_chi2_uniforme
-from .modelos import Persona, FilaVector, Metricas
-from .motor import Resultado, simular, minutos_a_mmss
-from .por_persona import simular_por_persona, resumen_por_persona
-from .montecarlo import replicar
 
-__all__ = [
-    "Parametros", "euler", "rk4", "analitico", "tiempo_deslizamiento",
-    "GeneradorRND", "uniforme", "muestras_tel", "prueba_chi2_uniforme",
-    "Persona", "FilaVector", "Metricas", "Resultado", "simular", "minutos_a_mmss",
-    "simular_por_persona", "resumen_por_persona", "replicar",
-]
+__all__ = ["Parametros", "simular", "Resultado", "minutos_a_mmss"]

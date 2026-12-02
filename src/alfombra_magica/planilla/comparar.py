@@ -15,9 +15,9 @@ from pathlib import Path
 import pandas as pd
 from openpyxl import load_workbook
 
-from .excel import COLS_SIM, PRIMERA_FILA_SIM
-from .modelos import LLEGADA
-from .motor import Resultado
+from ..modelo.eventos import LLEGADA
+from ..motor import Resultado
+from .generar import COLS_SIM, PRIMERA_FILA_SIM
 
 LETRAS = [letra for letra, _, _ in COLS_SIM]
 CONCEPTO = {letra: titulo.replace("\n", " ") for letra, titulo, _ in COLS_SIM}
@@ -139,7 +139,7 @@ def comparar(datos: DatosPlanilla, res: Resultado, tol: float = 1e-6) -> tuple[p
 
 def comparar_resultados(datos: DatosPlanilla, res: Resultado) -> pd.DataFrame:
     """Indicadores de la hoja Resultados contra la simulación."""
-    m = res.metricas
+    m = res.contadores
     sim = {
         "B4": m.cola_maxima, "B5": m.reloj_cola_maxima, "B6": m.espera_maxima, "B8": m.persona_espera_maxima,
         "B9": m.llegadas, "B11": m.espera_promedio, "B12": res.tiempo_deslizamiento,

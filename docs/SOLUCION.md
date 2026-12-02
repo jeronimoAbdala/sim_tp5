@@ -374,27 +374,27 @@ máxima**, y el máximo de la columna O (válida) es la espera máxima.
 
 ## 9. La solución en Python
 
+El código está separado por concepto de la simulación. El mapa completo (qué hay en cada archivo,
+dónde se actualiza cada contador, el recorrido de un evento y de dónde sale cada columna del
+vector de estado) está en **[ARQUITECTURA.md](ARQUITECTURA.md)**.
+
 ```
 src/alfombra_magica/
-├── parametros.py      # dataclass con todos los datos del problema (incluye los coeficientes de la EDO)
-├── distribuciones.py  # GeneradorRND (semilla, 4 decimales), uniforme, muestras de TEL y prueba χ²
-├── modelos.py         # Persona, FilaVector, Metricas, nombres de eventos y orden de empates
-├── integracion.py     # Euler, RK4 y solución analítica (coeficientes configurables)
-├── motor.py           # motor por eventos con agenda heapq + vector de estado
-├── simulacion.py      # fachada (mantiene los imports de simular.py, el Excel y los tests)
-├── tablas.py          # vector de estado -> DataFrame y CSV para LibreOffice
-├── por_persona.py     # resolución fila-por-persona (validación / lógica del Excel)
-├── montecarlo.py      # réplicas independientes
-└── graficos.py        # gráficos (PNG para la documentación y figuras para la app)
-app.py                 # frontend Streamlit (sección 12)
-verificar_proyecto.py  # suite de autocontrol (sección 12.6)
-simular.py             # CLI: genera todo en resultados/
-generar_excel.py       # construye excel/alfombra_magica.xlsx
+├── parametros.py      datos del problema
+├── aleatorios/        generador.py (RND) · distribuciones.py (TEL uniforme, χ²)
+├── deslizamiento/     integracion.py (Euler, RK4, exacta)
+├── modelo/            persona.py · cola.py · alfombra.py (servidor) · contadores.py · eventos.py · estados.py
+├── motor/             agenda.py (heapq) · eventos.py (qué hace cada evento) · vector_estado.py ·
+│                      estado.py · simulacion.py (bucle) · resultado.py
+├── analisis/          montecarlo.py · por_persona.py · tablas.py · graficos.py
+└── planilla/          generar.py · comparar.py
+interfaz/              frontend Streamlit: barra_lateral, resumen, muestras, pestanas/
+app.py                 arma la página
 ```
 
-El corazón es el bucle de `motor.py`: saca de la agenda (`heapq.heappop`) el evento de menor
-tiempo, avanza el reloj, actualiza el estado, agenda los eventos que se generan (`heapq.heappush`
-con `reloj + tiempo`) y registra una fila del vector de estado.
+El bucle de `motor/simulacion.py` saca de la agenda el evento de menor tiempo, avanza el reloj,
+llama a la función de ese evento (`motor/eventos.py`), actualiza la cola máxima y registra la fila
+del vector de estado.
 
 ## 10. Cómo resolví la actividad (proceso de trabajo)
 
@@ -552,6 +552,12 @@ el instante de la fila elegida (Nº, estado, llegada, tiempo en el sistema y esp
 Al final borra las carpetas `__pycache__`.
 
 ### 12.7 Qué cambió respecto de la versión anterior
+
+Organización del código: el motor se separó por concepto (`modelo/` con persona, cola, alfombra y
+contadores; `motor/` con agenda, eventos, vector de estado y bucle) y el frontend en `interfaz/`.
+Se comprobó en 24 corridas (dos modos, seis semillas, dos juegos de parámetros) que el vector de
+estado, el resumen y cada persona son idénticos a los de antes de reorganizar.
+
 
 Nada en los resultados: semilla 2026 → cola máxima 5 personas (252,28 min), espera máxima
 14,5597 min (P80), deslizamiento 0,76 min por Euler. El motor nuevo se comparó con el anterior en

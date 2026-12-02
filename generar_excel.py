@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Genera excel/alfombra_magica.xlsx (parámetros del enunciado, semilla 2026).
 
-La lógica de la planilla vive en src/alfombra_magica/excel.py (la app la usa para armar la planilla
+La lógica de la planilla vive en src/alfombra_magica/planilla/generar.py (la app la usa para armar la planilla
 de cualquier corrida). Si existe resultados/montecarlo.csv (python simular.py), se agrega la hoja
 Montecarlo con esas réplicas.
 
@@ -19,7 +19,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent
 sys.path.insert(0, str(RAIZ / "src"))
 from alfombra_magica import Parametros  # noqa: E402
-from alfombra_magica.excel import construir_planilla  # noqa: E402
+from alfombra_magica.planilla.generar import construir_planilla  # noqa: E402
 
 SEMILLA = 2026
 

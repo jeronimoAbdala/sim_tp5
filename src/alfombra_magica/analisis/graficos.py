@@ -9,7 +9,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from .integracion import analitico, euler, A, B, C  # noqa: E402
+from ..deslizamiento.integracion import analitico, euler, A, B, C  # noqa: E402
 
 AZUL = "#257de0"
 NARANJA = "#f47230"

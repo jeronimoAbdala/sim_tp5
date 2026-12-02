@@ -21,11 +21,11 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.workbook.defined_name import DefinedName
 
-from .distribuciones import GeneradorRND
-from .integracion import analitico, euler, rk4
-from .motor import simular
-from .parametros import Parametros
-from .tablas import vector_a_registros
+from ..aleatorios.generador import GeneradorRND
+from ..analisis.tablas import vector_a_registros
+from ..deslizamiento.integracion import analitico, euler, rk4
+from ..motor import simular
+from ..parametros import Parametros
 
 FUENTE = "Arial"
 F_NORMAL = Font(name=FUENTE, size=10)

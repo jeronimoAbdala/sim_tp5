@@ -21,8 +21,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from .integracion import tiempo_deslizamiento
-from .parametros import Parametros
+from ..deslizamiento.integracion import tiempo_deslizamiento
+from ..parametros import Parametros
 
 
 @dataclass

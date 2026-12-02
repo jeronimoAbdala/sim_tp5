@@ -6,8 +6,8 @@ import statistics
 from collections import Counter
 from dataclasses import dataclass
 
-from .parametros import Parametros
-from .simulacion import simular
+from ..motor import simular
+from ..parametros import Parametros
 
 
 @dataclass

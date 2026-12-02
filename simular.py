@@ -21,12 +21,12 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent
 sys.path.insert(0, str(RAIZ / "src"))
 
-from alfombra_magica import (  # noqa: E402
-    Parametros, analitico, euler, minutos_a_mmss, replicar, resumen_por_persona,
-    simular, simular_por_persona, rk4,
-)
-from alfombra_magica import graficos  # noqa: E402
-from alfombra_magica.tablas import vector_a_registros  # noqa: E402
+from alfombra_magica import Parametros, minutos_a_mmss, simular  # noqa: E402
+from alfombra_magica.analisis import graficos  # noqa: E402
+from alfombra_magica.analisis.montecarlo import replicar  # noqa: E402
+from alfombra_magica.analisis.por_persona import resumen_por_persona, simular_por_persona  # noqa: E402
+from alfombra_magica.analisis.tablas import vector_a_registros  # noqa: E402
+from alfombra_magica.deslizamiento import analitico, euler, rk4  # noqa: E402
 
 RES = RAIZ / "resultados"
 GRAF = RES / "graficos"

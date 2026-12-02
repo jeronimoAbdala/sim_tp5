@@ -27,11 +27,11 @@ except (AttributeError, ValueError):
     pass
 
 from alfombra_magica import Parametros  # noqa: E402
-from alfombra_magica.integracion import analitico, euler, rk4  # noqa: E402
-from alfombra_magica.modelos import FIN_DESLIZAMIENTO, INICIO, LLEGADA  # noqa: E402
+from alfombra_magica.analisis.por_persona import resumen_por_persona, simular_por_persona  # noqa: E402
+from alfombra_magica.analisis.tablas import csv_libreoffice, vector_dataframe  # noqa: E402
+from alfombra_magica.deslizamiento import analitico, euler, rk4  # noqa: E402
+from alfombra_magica.modelo.eventos import FIN_DESLIZAMIENTO, INICIO, LLEGADA  # noqa: E402
 from alfombra_magica.motor import simular  # noqa: E402
-from alfombra_magica.por_persona import resumen_por_persona, simular_por_persona  # noqa: E402
-from alfombra_magica.tablas import csv_libreoffice, vector_dataframe  # noqa: E402
 
 SEMILLA_REF = 2026
 COLA_REF = 5
@@ -123,7 +123,7 @@ def c_excel():
 
 @control("Planilla Excel fila por fila contra la simulación (hoja Simulacion y hoja Resultados)")
 def c_planilla_filas():
-    from alfombra_magica.planilla import comparar, comparar_resultados, ejemplo_persona, leer_planilla
+    from alfombra_magica.planilla.comparar import comparar, comparar_resultados, ejemplo_persona, leer_planilla
     xlsx = RAIZ / "excel" / "alfombra_magica.xlsx"
     assert xlsx.exists(), "falta excel/alfombra_magica.xlsx (python generar_excel.py)"
     datos = leer_planilla(xlsx)

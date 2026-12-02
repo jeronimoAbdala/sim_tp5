@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .integracion import FilaIntegracion
-from .motor import Resultado
+from ..deslizamiento.integracion import FilaIntegracion
+from ..motor import Resultado
 
 # (atributo de FilaVector, encabezado legible). El orden es el de la tabla.
 COLUMNAS_VECTOR: list[tuple[str, str]] = [
