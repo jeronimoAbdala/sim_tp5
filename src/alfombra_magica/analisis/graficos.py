@@ -138,16 +138,17 @@ def fig_espera(ids: list[int], esperas: list[float], persona_max: int | None):
     return fig
 
 
-def fig_tel(valores: list[float], a: float, b: float, k: int = 10):
+def fig_tel(valores: list[float], a: float, b: float, k: int = 10, titulo: str | None = None):
     """Histograma de los TEL generados contra la densidad teórica U(a; b)."""
     fig, ax = plt.subplots(figsize=(8, 3.6), dpi=110)
     ax.hist(valores, bins=k, range=(a, b), density=True, color=AZUL, edgecolor="white", linewidth=1,
-            label="TEL generados")
+            label="RND generados" if titulo else "TEL generados")
     ax.plot([a, a, b, b], [0, 1 / (b - a), 1 / (b - a), 0], color=NARANJA, linewidth=2,
             label=f"U({a:.4f}; {b:.4f}) teórica".replace(".", ","))
     ax.set_ylim(0, 1.35 / (b - a))
     ax.legend(frameon=False, loc="upper right")
-    _estilo(ax, f"Tiempo entre llegadas: {len(valores)} muestras", "TEL (min)", "Densidad")
+    _estilo(ax, titulo or f"Tiempo entre llegadas: {len(valores)} muestras",
+            "RND" if titulo else "TEL (min)", "Densidad")
     ax.grid(axis="x", visible=False)
     fig.tight_layout()
     return fig
@@ -179,5 +180,23 @@ def fig_integracion(ts: list[float], xs: list[float], largo: float, titulo: str)
     ax.text(ts[0], largo, f" {largo:g} m (fin de la alfombra)", color=TEXTO_2, fontsize=9, va="bottom")
     ax.set_ylim(0, max(largo * 1.6, min(max(xs), largo * 1.6)))
     _estilo(ax, titulo, "t (min)", "X (m)")
+    fig.tight_layout()
+    return fig
+
+
+def fig_uso_servidor(tiempo_por_estado: dict[str, float], tiempo_fin: float):
+    """Minutos y porcentaje del horizonte en cada estado de la alfombra."""
+    orden = ["Libre", "Ocupada", "Suspendida por corte", "Suspendida (espera vaciado para limpiar)", "En limpieza"]
+    estados = [e for e in orden if tiempo_por_estado.get(e, 0) > 0] + \
+              [e for e in tiempo_por_estado if e not in orden and tiempo_por_estado[e] > 0]
+    minutos = [tiempo_por_estado[e] for e in estados]
+    fig, ax = plt.subplots(figsize=(9, 0.6 + 0.55 * len(estados)), dpi=110)
+    barras = ax.barh(estados[::-1], minutos[::-1], color=AZUL, height=0.55)
+    for b, v in zip(barras, minutos[::-1]):
+        ax.text(b.get_width() + tiempo_fin * 0.01, b.get_y() + b.get_height() / 2,
+                f"{v:.1f} min ({100 * v / tiempo_fin:.1f} %)".replace(".", ","), va="center", color=TEXTO, fontsize=9)
+    ax.set_xlim(0, tiempo_fin * 1.25)
+    _estilo(ax, "Uso de la alfombra (servidor): tiempo en cada estado", "Minutos", "")
+    ax.grid(axis="y", visible=False)
     fig.tight_layout()
     return fig

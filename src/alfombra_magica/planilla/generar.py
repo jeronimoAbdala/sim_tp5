@@ -21,8 +21,9 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.workbook.defined_name import DefinedName
 
-from ..aleatorios.generador import GeneradorRND
-from ..analisis.tablas import vector_a_registros
+from ..aleatorios.congruencial import MIXTO, PYTHON
+from ..aleatorios.generador import crear_generador
+from ..analisis.tablas import GRUPOS_VECTOR, vector_a_registros
 from ..deslizamiento.integracion import analitico, euler, rk4
 from ..motor import simular
 from ..parametros import Parametros
@@ -42,6 +43,10 @@ FILL_RES = PatternFill("solid", fgColor="E2EFDA")
 FILL_GRIS = PatternFill("solid", fgColor="F2F2F2")
 FILL_ESPERA = PatternFill("solid", fgColor="FCE4D6")
 FILL_LIMP = PatternFill("solid", fgColor="DDEBF7")
+FILL_PERMANENTE = PatternFill("solid", fgColor="D6E4F5")
+FILL_TEMPORAL = PatternFill("solid", fgColor="FBE3CF")
+FILL_GRUPO = PatternFill("solid", fgColor="E7E9EE")
+F_GRUPO = Font(name=FUENTE, size=9, bold=True, color="1F2937")
 BORDE = Border(*(Side(style="thin", color="BFBFBF"),) * 4)
 CENTRO = Alignment(horizontal="center", vertical="center", wrap_text=True)
 WRAP = Alignment(wrap_text=True, vertical="top")
@@ -54,8 +59,10 @@ COLS_SIM = [
     ("K", "Inicio limpieza", 11), ("L", "Fin limpieza", 11), ("M", "Inicio deslizamiento", 12),
     ("N", "Fin deslizamiento", 12), ("O", "Espera en cola", 10), ("P", "Cola delante al llegar", 10),
     ("Q", "Cola tras la llegada", 10), ("R", "Llega dentro del horizonte", 9), ("S", "Cola válida", 9),
-    ("T", "Espera válida (inicia ≤ fin)", 11),
+    ("T", "Espera válida (inicia ≤ fin)", 11), ("U", "Tiempo bajando dentro del horizonte", 11),
+    ("V", "Tiempo en el sistema (si terminó)", 11),
 ]
+FILA_PRIMER_RND = 10          # hoja RND: primera fila de la tabla
 FILA_ENCABEZADO_SIM = 4
 PRIMERA_FILA_SIM = 6          # fila 5 = estado inicial
 
@@ -281,7 +288,51 @@ def _hoja_euler(wb, p: Parametros):
     ws.add_chart(ch, "I21")
 
 
+def _hoja_rnd(wb, p: Parametros, x0: int, rnds: list[float]):
+    """De dónde salen los RND: con el congruencial, cada uno con su fórmula MOD."""
+    ws = wb.create_sheet("RND")
+    ws["A1"] = "Números aleatorios (RND)"
+    ws["A1"].font = F_TITULO
+    ws.column_dimensions["A"].width = 16
+    for col, w in zip("BCDE", (18, 22, 26, 12)):
+        ws.column_dimensions[col].width = w
+    if p.generador == PYTHON:
+        ws["A2"] = (f"Generador de Python: random.Random({x0}) (Mersenne Twister), redondeado a 4 decimales. "
+                    "No tiene una fórmula de planilla: los valores se copian en la hoja Simulacion (columna B).")
+        ws["A2"].font = F_NOTA
+        _encabezado(ws, FILA_PRIMER_RND - 1, ["Nº RND", "RND"])
+        for k, v in enumerate(rnds):
+            ws.cell(FILA_PRIMER_RND + k, 1, k + 1).font = F_NORMAL
+            c = ws.cell(FILA_PRIMER_RND + k, 2, v)
+            c.number_format, c.font = "0.0000", F_INPUT
+        return
+    tipo = "mixto" if p.generador == MIXTO else "multiplicativo (c = 0)"
+    ws["A2"] = (f"Generador congruencial {tipo}:  X(i+1) = (a·X(i) + c) mod m   ·   RND = X(i+1) / m "
+                "(redondeado a 4 decimales). La hoja Simulacion toma la columna E.")
+    ws["A2"].font = F_NOTA
+    params = [("a", p.gcl_a, "GCL_A"), ("c", p.gcl_c if p.generador == MIXTO else 0, "GCL_C"),
+              ("m", p.gcl_m, "GCL_M"), ("X0 (semilla)", x0, "GCL_X0")]
+    for i, (txt, val, nom) in enumerate(params, start=4):
+        ws.cell(i, 1, txt).font = F_BOLD
+        c = ws.cell(i, 2, val)
+        c.number_format, c.font, c.fill, c.border = "0", F_INPUT, FILL_INPUT, BORDE
+        _nombre(wb, nom, f"RND!$B${i}")
+    _encabezado(ws, FILA_PRIMER_RND - 1, ["i", "X(i)", "a·X(i) + c", "X(i+1) = MOD(a·X(i) + c; m)", "RND"])
+    for k in range(len(rnds)):
+        r = FILA_PRIMER_RND + k
+        ws.cell(r, 1, k)
+        ws.cell(r, 2, "=GCL_X0" if k == 0 else f"=D{r - 1}")
+        ws.cell(r, 3, f"=GCL_A*B{r}+GCL_C")
+        ws.cell(r, 4, f"=MOD(C{r},GCL_M)")
+        ws.cell(r, 5, f"=MIN(ROUND(D{r}/GCL_M,4),0.9999)")
+        for j, fmt in zip(range(1, 6), ["0", "0", "0", "0", "0.0000"]):
+            c = ws.cell(r, j)
+            c.number_format, c.font = fmt, F_NORMAL
+    ws.freeze_panes = f"A{FILA_PRIMER_RND}"
+
+
 def _hoja_simulacion(wb, p: Parametros, rnds: list[float], semilla: int):
+    congruencial = p.generador != PYTHON
     n = len(rnds)
     ws = wb.create_sheet("Simulacion")
     ws["A1"] = f"Simulación fila por persona ({_horas(p)})"
@@ -296,7 +347,7 @@ def _hoja_simulacion(wb, p: Parametros, rnds: list[float], semilla: int):
     ws.row_dimensions[FILA_ENCABEZADO_SIM].height = 58
     for j, v in {1: "Inicial", 5: 0, 10: 0, 13: 0, 14: 0}.items():
         ws.cell(5, j, v).font = F_NOTA
-    for j in range(1, 21):
+    for j in range(1, len(COLS_SIM) + 1):
         ws.cell(5, j).fill = FILL_GRIS
     ult = PRIMERA_FILA_SIM - 1 + n
     for k in range(n):
@@ -304,7 +355,7 @@ def _hoja_simulacion(wb, p: Parametros, rnds: list[float], semilla: int):
         a = r - 1
         f = {
             1: k + 1,
-            2: rnds[k],
+            2: f"=RND!E{FILA_PRIMER_RND + k}" if congruencial else rnds[k],
             3: f"=IF(FIJOS=1,B{r},ROUND(RAND(),4))",
             4: f"=LMIN+C{r}*(LMAX-LMIN)",
             5: f"=E{a}+D{r}",
@@ -323,21 +374,25 @@ def _hoja_simulacion(wb, p: Parametros, rnds: list[float], semilla: int):
             18: f"=IF(E{r}<=TFIN,1,0)",
             19: f"=IF(R{r}=1,Q{r},0)",
             20: f"=IF(AND(R{r}=1,M{r}<=TFIN),O{r},0)",
+            21: f"=IF(AND(R{r}=1,M{r}<TFIN),MIN(N{r},TFIN)-M{r},0)",
+            22: f'=IF(AND(R{r}=1,N{r}<=TFIN),N{r}-E{r},"")',
         }
         for j, v in f.items():
             c = ws.cell(r, j, v)
-            c.font = F_INPUT if j == 2 else F_NORMAL
+            c.font = F_INPUT if j == 2 and not congruencial else (F_LINK if j == 2 else F_NORMAL)
             c.number_format = {1: "0", 2: "0.0000", 3: "0.0000", 16: "0", 17: "0", 18: "0", 19: "0"}.get(j, "0.0000")
-    rango = f"A{PRIMERA_FILA_SIM}:T{ult}"
+    rango = f"A{PRIMERA_FILA_SIM}:V{ult}"
     ws.conditional_formatting.add(rango, FormulaRule(formula=["AND($O6>0.000001,$J6>0,$M6=$L6)"], fill=FILL_LIMP))
     ws.conditional_formatting.add(rango, FormulaRule(formula=["$O6>0.000001"], fill=FILL_ESPERA))
     ws.freeze_panes = "B6"
     for nom, col in [("S_LLEGADA", "E"), ("S_INICIO", "M"), ("S_ESPERA", "O"), ("S_MARCA_L", "J"),
                      ("S_INI_L", "K"), ("S_FIN_L", "L"), ("S_COLA", "S"), ("S_ESPERA_V", "T"),
-                     ("S_DENTRO", "R"), ("S_N", "A")]:
+                     ("S_DENTRO", "R"), ("S_N", "A"), ("S_OCUP", "U"), ("S_TSIS", "V")]:
         _nombre(wb, nom, f"Simulacion!${col}${PRIMERA_FILA_SIM}:${col}${ult}")
-    ws["B4"].comment = Comment(f"RND generados por Python (random.Random({semilla}), 4 decimales). Son los mismos "
-                               "que usa la simulación, por eso los resultados coinciden.", "alfombra_magica")
+    origen = ("vienen de la hoja RND (generador congruencial)" if congruencial
+              else f"generados por Python (random.Random({semilla}), 4 decimales)")
+    ws["B4"].comment = Comment(f"RND {origen}. Son los mismos que usa la simulación, por eso los resultados "
+                               "coinciden.", "alfombra_magica")
 
 
 def _hoja_resultados(wb, p: Parametros, ref: dict, n_personas: int):
@@ -362,6 +417,9 @@ def _hoja_resultados(wb, p: Parametros, ref: dict, n_personas: int):
         ("Personas que tuvieron que esperar", '=COUNTIFS(S_ESPERA_V,">0.000001",S_DENTRO,1)', None, "0"),
         ("Espera promedio (min)", '=SUMPRODUCT(S_ESPERA_V,S_DENTRO)/B9', ref["espera_promedio_min"], "0.0000"),
         ("Tiempo de deslizamiento usado (min)", "=TDESL", ref["tiempo_deslizamiento_min"], "0.0000"),
+        ("Ocupación de la alfombra (tiempo con alguien bajando)", "=SUM(S_OCUP)/TFIN", ref["ocupacion_alfombra"], "0.00%"),
+        ("Personas que esperaron (%)", '=B10/COUNTIFS(S_DENTRO,1,S_INICIO,"<="&TFIN)', ref["porcentaje_esperaron"], "0.00%"),
+        ("Tiempo promedio en el sistema (min)", "=AVERAGE(S_TSIS)", ref["tiempo_promedio_en_sistema_min"], "0.0000"),
     ]
     for i, (t, f, py, fmt) in enumerate(filas, start=4):
         ws.cell(i, 1, t).font = F_BOLD if t.startswith(("COLA", "ESPERA")) else F_NORMAL
@@ -380,22 +438,22 @@ def _hoja_resultados(wb, p: Parametros, ref: dict, n_personas: int):
             ws.cell(i, j).border = BORDE
         ws.cell(i, 4).font = F_NORMAL
         ws.cell(i, 4).alignment = CENTRO
-    ws.cell(13, 1, "Columna C: resultado de la simulación por eventos con la misma semilla. "
+    ws.cell(16, 1, "Columna C: resultado de la simulación por eventos con la misma semilla. "
                    "La comparación vale con 'Usar RND fijos' = 1.").font = F_NOTA
 
     n_limp = max(1, int(p.tiempo_fin / p.periodo_limpieza + 1e-9))
-    ws["A15"] = "Detalle de cada limpieza (la cola sólo se forma durante las limpiezas)"
-    ws["A15"].font = F_SUB
+    ws["A18"] = "Detalle de cada limpieza (la cola sólo se forma durante las limpiezas)"
+    ws["A18"].font = F_SUB
     tit = ["Limpieza N°", "Marca (min)", "Inicio limpieza", "Fin limpieza", "Personas que esperaron",
            "Cola máxima", "Espera máxima (min)"]
     for j, t in enumerate(tit, start=1):
-        c = ws.cell(16, j, t)
+        c = ws.cell(19, j, t)
         c.font, c.fill, c.alignment = F_HEADER, FILL_HEADER, CENTRO
-    ws.row_dimensions[16].height = 32
+    ws.row_dimensions[19].height = 32
     for col, w in zip("EFG", (14, 12, 14)):
         ws.column_dimensions[col].width = w
     for k in range(1, n_limp + 1):
-        r = 16 + k
+        r = 19 + k
         ws.cell(r, 1, k)
         ws.cell(r, 2, f"=TL*A{r}")
         ws.cell(r, 3, f'=IF(COUNTIF(S_MARCA_L,B{r})=0,"(fuera de horizonte)",_xlfn.MINIFS(S_INI_L,S_MARCA_L,B{r}))')
@@ -407,9 +465,9 @@ def _hoja_resultados(wb, p: Parametros, ref: dict, n_personas: int):
             c = ws.cell(r, j)
             c.number_format, c.font, c.border = fmt, F_NORMAL, BORDE
             c.alignment = Alignment(horizontal="center")
-    u = 16 + n_limp
-    ws.conditional_formatting.add(f"F17:F{u}", FormulaRule(formula=["F17=$B$4"], fill=FILL_RES, font=Font(bold=True)))
-    ws.conditional_formatting.add(f"G17:G{u}", FormulaRule(formula=["G17=$B$6"], fill=FILL_RES, font=Font(bold=True)))
+    u = 19 + n_limp
+    ws.conditional_formatting.add(f"F20:F{u}", FormulaRule(formula=["F20=$B$4"], fill=FILL_RES, font=Font(bold=True)))
+    ws.conditional_formatting.add(f"G20:G{u}", FormulaRule(formula=["G20=$B$6"], fill=FILL_RES, font=Font(bold=True)))
     if abs(n_limp * p.periodo_limpieza - p.tiempo_fin) < 1e-9:
         ws.cell(u + 1, 1, f"La limpieza N° {n_limp} coincide con el final ({p.tiempo_fin:g} min): no llega a afectar "
                           "a nadie dentro del horizonte.").font = F_NOTA
@@ -457,6 +515,20 @@ def _hoja_vector(wb, registros: list[dict], semilla: int):
     cols = list(registros[0].keys())
     anchos = {"Evento": 18, "Detalle": 60, "Alfombra · Estado": 26}
     _encabezado(ws, 4, cols, [anchos.get(c, 11) for c in cols])
+    relleno = {"permanente": FILL_PERMANENTE, "temporal": FILL_TEMPORAL}
+    for titulo, tipo, columnas, explicacion in GRUPOS_VECTOR:
+        desde, hasta = cols.index(columnas[0]) + 1, cols.index(columnas[-1]) + 1
+        c = ws.cell(3, desde, titulo)
+        c.font, c.alignment, c.fill = F_GRUPO, CENTRO, relleno.get(tipo, FILL_GRUPO)
+        c.comment = Comment(explicacion, "teoría")
+        for j in range(desde, hasta + 1):
+            ws.cell(3, j).fill = relleno.get(tipo, FILL_GRUPO)
+            ws.cell(3, j).border = BORDE
+            if tipo:
+                ws.cell(4, j).fill = PatternFill("solid", fgColor="2F5597" if tipo == "permanente" else "C55A11")
+        if hasta > desde:
+            ws.merge_cells(start_row=3, start_column=desde, end_row=3, end_column=hasta)
+    ws.row_dimensions[3].height = 30
     fill_ev = {"Suspensión limpieza": FILL_LIMP, "Inicio limpieza": FILL_LIMP, "Fin limpieza": FILL_LIMP,
                "Corte 45 min": FILL_GRIS, "Fin corte 45 min": FILL_GRIS}
     for i, fila in enumerate(registros, start=5):
@@ -555,7 +627,7 @@ def construir_planilla(p: Parametros = Parametros(), semilla: int = 2026,
         raise ValueError("La planilla necesita una semilla concreta (no 0)")
     corrida = simular(p, semilla=semilla)
     n = filas_personas(p)
-    gen = GeneradorRND(semilla)
+    gen = crear_generador(p, semilla)
     rnds = [gen.siguiente() for _ in range(n)]
     assert rnds[: len(corrida.rnds)] == corrida.rnds, "los RND de la planilla deben coincidir con los de la simulación"
 
@@ -563,12 +635,13 @@ def construir_planilla(p: Parametros = Parametros(), semilla: int = 2026,
     _hoja_enunciado(wb, p, semilla)
     _hoja_parametros(wb, p, semilla)
     _hoja_euler(wb, p)
+    _hoja_rnd(wb, p, gen.semilla, rnds)
     _hoja_simulacion(wb, p, rnds, semilla)
     _hoja_resultados(wb, p, corrida.resumen(), n)
     _hoja_vector(wb, vector_a_registros(corrida), semilla)
     if montecarlo:
         _hoja_montecarlo(wb, montecarlo)
-    wb.move_sheet("Resultados", offset=-3)       # Enunciado, Parametros, Resultados, Euler, Simulacion…
+    wb.move_sheet("Resultados", offset=-4)       # Enunciado, Resultados, Parametros, Euler, RND, Simulacion…
     wb.calculation.fullCalcOnLoad = True          # Excel / LibreOffice recalculan todo al abrir
     return wb
 

@@ -7,10 +7,15 @@ from dataclasses import asdict, dataclass
 import streamlit as st
 
 from alfombra_magica import Parametros
+from alfombra_magica.aleatorios.congruencial import (
+    A_DEFECTO, C_DEFECTO, M_DEFECTO, MIXTO, MULTIPLICATIVO, PYTHON,
+)
 
 from .formato import num
 
 METODOS = {"Euler": "euler", "Runge-Kutta 4": "rk4"}
+GENERADORES = {"Python (Mersenne Twister)": PYTHON, "Congruencial mixto": MIXTO,
+               "Congruencial multiplicativo": MULTIPLICATIVO}
 
 
 @dataclass
@@ -51,7 +56,21 @@ def leer_parametros() -> tuple[Parametros, Opciones]:
 
         st.subheader("Corrida")
         horizonte_h = st.number_input("Horizonte (horas)", min_value=0.5, value=40.0, step=1.0, key="horizonte_h")
-        semilla = st.number_input("Semilla (0 = aleatoria)", min_value=0, value=2026, step=1, key="semilla")
+        semilla = st.number_input("Semilla / X0 (0 = aleatoria)", min_value=0, value=2026, step=1, key="semilla")
+
+        st.subheader("Números aleatorios (RND)")
+        generador = GENERADORES[st.selectbox("Generador", list(GENERADORES), key="generador")]
+        gcl_a, gcl_c, gcl_m = A_DEFECTO, C_DEFECTO, M_DEFECTO
+        if generador == PYTHON:
+            st.caption("random.Random(semilla), redondeado a 4 decimales.")
+        else:
+            st.caption("X(i+1) = (a·X(i) + c) mod m · RND = X(i+1) / m · X0 = semilla")
+            gcl_a = st.number_input("a", min_value=1, value=A_DEFECTO, step=4, key="gcl_a")
+            if generador == MIXTO:
+                gcl_c = st.number_input("c", min_value=0, value=C_DEFECTO, step=2, key="gcl_c")
+            gcl_m = st.number_input("m", min_value=2, value=M_DEFECTO, step=1, key="gcl_m")
+            if generador == MULTIPLICATIVO and semilla % 2 == 0:
+                st.warning("El multiplicativo necesita una semilla X0 impar.")
 
         st.subheader("Muestras y réplicas")
         n_muestras = st.number_input("Muestras de TEL", min_value=100, max_value=200_000, value=10_000,
@@ -65,7 +84,7 @@ def leer_parametros() -> tuple[Parametros, Opciones]:
         llegada_media=media, llegada_desvio=desvio_seg / 60, periodo_corte=periodo_corte,
         periodo_limpieza=periodo_limpieza, duracion_limpieza=duracion_limpieza, largo_alfombra=largo,
         coef_a=coef_a, coef_b=coef_b, coef_c=coef_c, metodo_integracion=METODOS[metodo], paso_h=paso_h,
-        tiempo_fin=horizonte_h * 60,
+        tiempo_fin=horizonte_h * 60, generador=generador, gcl_a=int(gcl_a), gcl_c=int(gcl_c), gcl_m=int(gcl_m),
     )
     return params, Opciones(int(semilla), int(n_muestras), int(k_intervalos), int(n_replicas))
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import streamlit as st
+
 from alfombra_magica import Resultado
 from alfombra_magica.analisis import graficos
 
@@ -11,6 +13,9 @@ from ..resumen import limpieza_de_la_cola_maxima
 
 def mostrar(res: Resultado) -> None:
     p = res.parametros
+    mostrar_figura(graficos.fig_uso_servidor(res.contadores.tiempo_por_estado, p.tiempo_fin))
+    st.caption("Ocupación = tiempo con alguien bajando (Ocupada + Suspendida por corte + Suspendida esperando "
+               f"vaciado) = {num(100 * res.ocupacion, 2)} % del horizonte.")
     mostrar_figura(graficos.fig_cola(res.traza_cola, res.intervalos_limpieza, p.tiempo_fin))
     pico = limpieza_de_la_cola_maxima(res)
     if pico:

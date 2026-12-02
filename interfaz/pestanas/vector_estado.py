@@ -11,6 +11,7 @@ from alfombra_magica import Resultado
 from alfombra_magica.analisis.tablas import csv_libreoffice
 
 from ..formato import columnas_numericas, num
+from ..vector_html import leyenda_html, vector_html
 
 FILAS_POR_PAGINA = 300
 
@@ -34,7 +35,14 @@ def mostrar(res: Resultado, df: pd.DataFrame) -> None:
                           help="Vector de estado completo, listo para LibreOffice Calc (separador ; y coma decimal).")
 
     tramo = vista.iloc[pagina * FILAS_POR_PAGINA:(pagina + 1) * FILAS_POR_PAGINA]
-    st.dataframe(tramo, hide_index=True, width="stretch", height=560, column_config=columnas_numericas(tramo))
+    vista_tabla = st.radio("Vista", ["Agrupada por la teoría", "Tabla interactiva (ordenar y buscar)"],
+                           horizontal=True, key="vista_vector", label_visibility="collapsed")
+    if vista_tabla == "Agrupada por la teoría":
+        st.html(vector_html(tramo))
+        st.html(leyenda_html())
+        st.caption("Pasá el mouse por el título de cada grupo para ver su definición.")
+    else:
+        st.dataframe(tramo, hide_index=True, width="stretch", height=560, column_config=columnas_numericas(tramo))
 
     st.subheader("Objetos temporales en una fila")
     ultima = len(res.vector_estado) - 1

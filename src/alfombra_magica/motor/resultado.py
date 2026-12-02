@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from ..aleatorios.congruencial import PasoCongruencial
 from ..modelo.contadores import Contadores
 from ..modelo.persona import Persona
 from ..parametros import Parametros
@@ -27,6 +28,7 @@ class Resultado:
     vector_estado: list[FilaVector] = field(repr=False, default_factory=list)
     traza_cola: list[tuple[float, int]] = field(repr=False, default_factory=list)
     rnds: list[float] = field(repr=False, default_factory=list)
+    pasos_rnd: list[PasoCongruencial] = field(repr=False, default_factory=list)   # sólo con el congruencial
     intervalos_limpieza: list[tuple[float, float]] = field(repr=False, default_factory=list)
     intervalos_corte: list[tuple[float, float]] = field(repr=False, default_factory=list)
     en_cola_al_final: int = 0
@@ -79,6 +81,11 @@ class Resultado:
     def cola_promedio_tiempo(self) -> float:
         return self.contadores.area_cola / self.parametros.tiempo_fin
 
+    @property
+    def ocupacion(self) -> float:
+        """Fracción del tiempo con alguien bajando (uso del servidor)."""
+        return self.contadores.tiempo_ocupada / self.parametros.tiempo_fin
+
     def resumen(self) -> dict:
         c = self.contadores
         return {
@@ -94,6 +101,10 @@ class Resultado:
             "personas_iniciadas": c.iniciadas,
             "personas_atendidas": c.atendidas,
             "cola_promedio_en_el_tiempo": round(self.cola_promedio_tiempo, 5),
+            "ocupacion_alfombra": round(self.ocupacion, 5),
+            "porcentaje_esperaron": round(c.porcentaje_esperaron, 5),
+            "tiempo_promedio_en_sistema_min": round(c.tiempo_promedio_en_sistema, 4),
+            "generador": self.parametros.generador,
             "limpiezas_realizadas": c.limpiezas,
             "cortes_45": c.cortes_45,
             "cortes_45_con_alguien_bajando": c.cortes_45_activos,

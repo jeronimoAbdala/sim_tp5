@@ -21,7 +21,9 @@ from alfombra_magica import simular  # noqa: E402
 from alfombra_magica.aleatorios import muestras_tel  # noqa: E402
 from alfombra_magica.analisis.tablas import vector_dataframe  # noqa: E402
 from interfaz import barra_lateral, muestras, resumen  # noqa: E402
-from interfaz.pestanas import deslizamiento, graficos, planilla, replicas, vector_estado  # noqa: E402
+from interfaz.pestanas import (  # noqa: E402
+    deslizamiento, graficos, numeros_aleatorios, planilla, replicas, vector_estado,
+)
 
 st.set_page_config(page_title="Alfombra mágica · Simulación", page_icon="🎢", layout="wide")
 st.title("Alfombra mágica · Simulación por eventos")
@@ -51,7 +53,11 @@ if ejecutar:
         st.error(f"No se pudo simular: {e}")
 
 if generar:
-    _, tels = muestras_tel(opciones.n_muestras, params.llegada_min, params.llegada_max, opciones.semilla or None)
+    try:
+        _, tels = muestras_tel(opciones.n_muestras, params, opciones.semilla or None)
+    except ValueError as e:
+        st.error(f"No se pudieron generar las muestras: {e}")
+        st.stop()
     st.session_state["muestras"] = {"tels": tels, "a": params.llegada_min, "b": params.llegada_max,
                                     "k": opciones.k_intervalos}
 
@@ -69,10 +75,13 @@ if res is None:
 
 resumen.mostrar(res)
 
-tab_vec, tab_graf, tab_desl, tab_rep, tab_xls = st.tabs(
-    ["Vector de estado", "Gráficos", "Deslizamiento (Euler / RK4)", "Réplicas", "Planilla (Excel)"])
+tab_vec, tab_rnd, tab_graf, tab_desl, tab_rep, tab_xls = st.tabs(
+    ["Vector de estado", "Números aleatorios", "Gráficos", "Deslizamiento (Euler / RK4)", "Réplicas",
+     "Planilla (Excel)"])
 with tab_vec:
     vector_estado.mostrar(res, st.session_state["vector_df"])
+with tab_rnd:
+    numeros_aleatorios.mostrar(res, opciones.n_muestras, opciones.k_intervalos)
 with tab_graf:
     graficos.mostrar(res)
 with tab_desl:
