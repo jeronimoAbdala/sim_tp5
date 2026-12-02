@@ -17,8 +17,10 @@ FILAS_POR_PAGINA = 300
 
 def mostrar(res: Resultado, df: pd.DataFrame) -> None:
     eventos = list(dict.fromkeys(df["Evento"]))
+
     filtro = st.multiselect("Mostrar sólo estos eventos (vacío = todos)", eventos, key="filtro_eventos",
                             placeholder="Todos los eventos")
+    
     vista = df[df["Evento"].isin(filtro)] if filtro else df
 
     paginas = max(1, math.ceil(len(vista) / FILAS_POR_PAGINA))
