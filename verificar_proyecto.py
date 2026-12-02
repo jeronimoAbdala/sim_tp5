@@ -121,6 +121,26 @@ def c_excel():
             f"(P{r.persona_espera_maxima}) · comparado con: {fuente}")
 
 
+@control("Planilla Excel fila por fila contra la simulación (hoja Simulacion y hoja Resultados)")
+def c_planilla_filas():
+    from alfombra_magica.planilla import comparar, comparar_resultados, ejemplo_persona, leer_planilla
+    xlsx = RAIZ / "excel" / "alfombra_magica.xlsx"
+    assert xlsx.exists(), "falta excel/alfombra_magica.xlsx (python generar_excel.py)"
+    datos = leer_planilla(xlsx)
+    assert datos.con_valores, "la planilla no tiene valores calculados: abrila y guardala con Excel o LibreOffice"
+    r = simular(semilla=SEMILLA_REF)
+    _, res = comparar(datos, r)
+    assert res["coinciden"] == res["filas"] == r.personas_llegadas, res
+    rr = comparar_resultados(datos, r)
+    assert (rr["¿Coincide?"] == "Sí").all(), rr[rr["¿Coincide?"] != "Sí"].to_string()
+    assert abs(datos.tiempo_euler - 0.76) < 1e-9, datos.tiempo_euler
+    ej = ejemplo_persona(datos, r.persona_espera_maxima)
+    espera = ej.loc[ej["Celda"].str.startswith("O"), "Valor en la planilla"].iloc[0]
+    assert abs(espera - r.espera_maxima) < 1e-6
+    return (f"{res['coinciden']}/{res['filas']} personas (llegada, inicio, espera y cola) y "
+            f"{len(rr)}/{len(rr)} indicadores; diferencia máxima {res['diferencia_maxima_min']:.1e} min")
+
+
 @control("Validación cruzada con la lógica del Excel en 40 semillas")
 def c_cruzada():
     for s in range(1, 41):
@@ -275,12 +295,18 @@ def c_apptest():
     boton("Ejecutar réplicas").click().run()
     sin_excepciones("réplicas")
 
+    assert any("personas coinciden" in x.value for x in at.success), "la pestaña Planilla no muestra la comparación"
+    boton("Preparar Excel de esta corrida").click().run()
+    sin_excepciones("Excel de la corrida")
+    at.selectbox(key="persona_formulas").set_value(1).run()
+    sin_excepciones("fórmulas de otra persona")
+
     at.selectbox(key="metodo").set_value("Runge-Kutta 4").run()
     boton("Ejecutar simulación").click().run()
     sin_excepciones("RK4")
     tarjetas = {m.label: m.value for m in at.metric}
     assert tarjetas.get("Cola máxima") == "5 personas", tarjetas
-    return "carga, simulación, muestras, aviso de desactualizado, paginación, filtro, réplicas y RK4"
+    return "carga, simulación, muestras, aviso de desactualizado, paginación, filtro, réplicas, planilla y RK4"
 
 
 def limpiar_pycache() -> int:
@@ -303,7 +329,7 @@ def main(argv=None) -> int:
     print("=" * 70)
     print(" Verificación del proyecto · Alfombra mágica")
     print("=" * 70)
-    for c in (c_compilacion, c_determinismo, c_conservacion, c_excel, c_cruzada, c_suspensiones,
+    for c in (c_compilacion, c_determinismo, c_conservacion, c_excel, c_planilla_filas, c_cruzada, c_suspensiones,
               c_deslizamiento, c_duplicados, c_inicio, c_csv):
         c()
     if not a.rapido:

@@ -482,10 +482,8 @@ durante las limpiezas.
 
 ### 12.4 Vector de estado (columnas)
 
-Una fila por evento, paginada de a 300 filas. Cada columna numérica se colorea con
-`background_gradient` dentro de la página visible (verde = menor, rojo = mayor; con
-`cmap="RdYlGn_r"`, porque la paleta `RdYlGn` sin invertir pinta de rojo el menor). *Evento* y los
-estados tienen un color por categoría. Se puede filtrar por tipo de evento.
+Una fila por evento, paginada de a 300 filas, con la tabla estándar de Streamlit (sin colores; las
+celdas vacías se ven como *None*). Se puede filtrar por tipo de evento.
 
 | Columna | Significado |
 |---------|-------------|
@@ -520,6 +518,18 @@ el instante de la fila elegida (Nº, estado, llegada, tiempo en el sistema y esp
   que se llega a 120 m, gráfico de X(t) y, si se eligió RK4, la tabla con k1…k4.
 * **Réplicas**: frecuencia de la cola máxima y distribución de la espera máxima, con media, desvío,
   IC 95 % de la media y rango.
+* **Planilla (Excel)**:
+  * *Descargar Excel de referencia*: `excel/alfombra_magica.xlsx` (enunciado, semilla 2026).
+  * *Preparar Excel de esta corrida*: arma la planilla con los parámetros y la semilla de la última
+    simulación (y las réplicas, si se corrieron). Las fórmulas se calculan al abrirla.
+  * **1 · Resultados**: cada indicador de la hoja *Resultados* (celda, fórmula y valor calculado)
+    contra la simulación.
+  * **2 · Fila por fila**: para cada persona, llegada, inicio, espera y cola al llegar de la hoja
+    *Simulacion* contra la simulación por eventos.
+  * **3 · Las fórmulas de una fila**: para la persona elegida (por defecto la de la espera
+    máxima), cada celda con su fórmula, el valor que calculó la planilla y la cuenta hecha a mano,
+    por ejemplo `O85 = M85 − E85 → 255,0000 − 240,4403 = 14,5597`. Debajo, las primeras filas de la
+    hoja *Euler* y la fila donde se llega a 120 m, y la hoja *Parametros*.
 
 ### 12.6 Verificación (`python verificar_proyecto.py`)
 
@@ -529,6 +539,7 @@ el instante de la fila elegida (Nº, estado, llegada, tiempo en el sistema y esp
 | Determinismo | la misma semilla da la misma cantidad de eventos y el mismo resumen; una semilla aleatoria registrada se puede repetir |
 | Conservación | llegadas = atendidas + en cola + en la alfombra al cierre (10 semillas × 4 horizontes, algunos que cortan en plena limpieza) |
 | Solución de Excel | semilla 2026 → cola máxima 5 (a los 252,28 min) y espera máxima 14,5597, igual que la planilla |
+| Planilla fila por fila | las 799 personas de la hoja *Simulacion* (llegada, inicio, espera, cola) y los 7 indicadores de *Resultados* coinciden con la simulación |
 | Validación cruzada | inicios idénticos al algoritmo fila-por-persona del Excel en 40 semillas |
 | Suspensiones | nadie sube durante una limpieza ni con un corte activo (por intervalos y por el vector de estado), un solo carril, la limpieza empieza en su marca o cuando alguien termina |
 | Deslizamiento | Euler h = 0,01 → 0,76 min; exacto → 0,7191 min |
@@ -536,7 +547,7 @@ el instante de la fila elegida (Nº, estado, llegada, tiempo en el sistema y esp
 | Fila Inicio | registra el RND y el TEL de la primera llegada; en cada llegada próxima = reloj + TEL |
 | CSV | BOM, `;` y coma decimal |
 | pytest | las 10 pruebas de `tests/` |
-| AppTest | prueba de punta a punta: botones seleccionados por su texto, simulación, muestras, aviso de desactualizado, paginación, filtro, réplicas y RK4, con 0 excepciones |
+| AppTest | prueba de punta a punta: botones seleccionados por su texto, simulación, muestras, aviso de desactualizado, paginación, filtro, réplicas, pestaña Planilla y RK4, con 0 excepciones |
 
 Al final borra las carpetas `__pycache__`.
 
@@ -549,3 +560,14 @@ filas (1685 en lugar de 1671) porque *Inicio limpieza* y *Fin corte 45 min* ahor
 propios, y *Personas atendidas* cuenta a quienes terminaron de bajar (antes contaba a quienes
 subían). En el modo de sensibilidad «varias personas a la vez», el contador de cortes que
 demoraron a alguien ahora cuenta cortes distintos y no eventos.
+
+### 12.8 Planilla contra simulación (comprobado)
+
+| Planilla | Personas que coinciden | Indicadores de *Resultados* | Cola máx. | Espera máx. |
+|----------|-----------------------:|----------------------------:|----------:|------------:|
+| Referencia (enunciado, semilla 2026) | 799 / 799 | 7 / 7 | 5 | 14,5597 |
+| Semilla 7, 30 hs, h = 0,001 | 600 / 600 | 7 / 7 | 5 | 13,7137 |
+| Semilla 123, limpieza cada 200 min durante 20, corte cada 30 | 800 / 800 | 7 / 7 | 7 | 19,7357 |
+
+Las dos últimas se armaron con *Preparar Excel de esta corrida*, se recalcularon con LibreOffice y
+se compararon fila por fila (diferencia máxima ≈ 5·10⁻¹² min).

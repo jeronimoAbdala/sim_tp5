@@ -24,23 +24,17 @@ from alfombra_magica.integracion import analitico, euler, rk4  # noqa: E402
 from alfombra_magica.montecarlo import replicar  # noqa: E402
 from alfombra_magica.motor import minutos_a_mmss, simular  # noqa: E402
 from alfombra_magica.parametros import Parametros  # noqa: E402
+from alfombra_magica.excel import planilla_bytes  # noqa: E402
+from alfombra_magica.planilla import comparar, comparar_resultados, ejemplo_persona, leer_planilla  # noqa: E402
 from alfombra_magica.tablas import (  # noqa: E402
     COLUMNAS_ENTERAS, COLUMNAS_TEXTO, csv_libreoffice, integracion_dataframe, vector_dataframe,
 )
 
+PLANILLA_REF = RAIZ / "excel" / "alfombra_magica.xlsx"
+SEMILLA_REF = 2026
+
 FILAS_POR_PAGINA = 300
 METODOS = {"Euler": "euler", "Runge-Kutta 4": "rk4"}
-COLORES_EVENTO = {
-    "Inicio": "#e8e8e8", "Fin simulación": "#e8e8e8",
-    "Llegada persona": "#dbeafe", "Fin deslizamiento": "#dcfce7",
-    "Corte 45 min": "#fef3c7", "Fin corte 45 min": "#fef3c7",
-    "Suspensión limpieza": "#ede9fe", "Inicio limpieza": "#ede9fe", "Fin limpieza": "#ede9fe",
-}
-COLORES_ESTADO = {
-    "Libre": "#dcfce7", "Ocupada": "#dbeafe", "Suspendida por corte": "#fef3c7",
-    "Suspendida (espera vaciado para limpiar)": "#fde68a", "En limpieza": "#ede9fe",
-    "En cola": "#fee2e2", "Bajando": "#dbeafe", "Finalizó": "#dcfce7",
-}
 
 
 # ============================================================================ utilidades
@@ -63,28 +57,27 @@ def tarjeta(titulo: str, valor: str, explicacion: str) -> None:
         st.caption(explicacion)
 
 
-def estilo_vector(tramo: pd.DataFrame):
-    """Colorea TODA la página: gradiente RdYlGn_r por columna numérica (verde = menor, rojo = mayor)
-    y un color por categoría en Evento y estados. Los números se muestran con coma decimal y las
-    celdas vacías quedan en blanco."""
-    numericas = [c for c in tramo.columns if c not in COLUMNAS_TEXTO]
-    valores = tramo[numericas].astype("float64")
-    texto = tramo.copy().astype(object)
-    for c in numericas:
-        dec = 0 if c in COLUMNAS_ENTERAS else 4
-        texto[c] = [("" if pd.isna(v) else num(v, dec)) for v in valores[c]]
-    texto = texto.fillna("")
-    estilo = texto.style
-    for c in numericas:  # gradiente por columna, con los valores numéricos (gmap) de esta página
-        if valores[c].notna().any():
-            estilo = estilo.background_gradient(cmap="RdYlGn_r", subset=[c], gmap=valores[c].to_numpy(), axis=0)
-    return (
-        estilo
-        .map(lambda v: "background-color: #ffffff" if v == "" else "", subset=numericas)
-        .map(lambda v: f"background-color: {COLORES_EVENTO.get(v, '#ffffff')}", subset=["Evento"])
-        .map(lambda v: f"background-color: {COLORES_ESTADO.get(v, '#ffffff')}",
-             subset=["Alfombra · Estado", "Persona · Estado"])
-    )
+def columnas_numericas(df: pd.DataFrame, decimales: int = 4) -> dict:
+    """Formato de las columnas numéricas para la tabla estándar de Streamlit (sin colores)."""
+    cfg = {}
+    for c in df.columns:
+        if c in COLUMNAS_TEXTO or not pd.api.types.is_numeric_dtype(df[c]):
+            continue
+        entera = c in COLUMNAS_ENTERAS or pd.api.types.is_integer_dtype(df[c]) or c == "Nº"
+        fmt = "%d" if entera else f"%.{decimales}f"
+        cfg[c] = st.column_config.NumberColumn(c, format=fmt)
+    return cfg
+
+
+@st.cache_data(show_spinner=False)
+def datos_planilla(ruta: str, modificada: float):
+    """Lee la planilla de referencia (se vuelve a leer sólo si el archivo cambió)."""
+    return leer_planilla(ruta)
+
+
+@st.cache_data(show_spinner=False)
+def corrida_referencia():
+    return simular(Parametros(), semilla=SEMILLA_REF)
 
 
 def mostrar(fig) -> None:
@@ -260,8 +253,8 @@ with fila2[2]:
             f"La simulación usa {'Euler' if p.metodo_integracion == 'euler' else 'Runge-Kutta 4'}.")
 
 # ---------------------------------------------------------------------------- pestañas
-tab_vec, tab_graf, tab_int, tab_rep = st.tabs(
-    ["Vector de estado", "Gráficos", "Deslizamiento (Euler / RK4)", "Réplicas"])
+tab_vec, tab_graf, tab_int, tab_rep, tab_xls = st.tabs(
+    ["Vector de estado", "Gráficos", "Deslizamiento (Euler / RK4)", "Réplicas", "Planilla (Excel)"])
 
 # ------------------------------------------------------------------ vector de estado
 with tab_vec:
@@ -281,9 +274,7 @@ with tab_vec:
                           help="Vector de estado completo, listo para LibreOffice Calc (separador ; y coma decimal).")
 
     tramo = vista.iloc[pagina * FILAS_POR_PAGINA:(pagina + 1) * FILAS_POR_PAGINA]
-    st.dataframe(estilo_vector(tramo), hide_index=True, width="stretch", height=560)
-    st.caption("Colores por columna dentro de la página visible: verde = menor valor, rojo = mayor. "
-               "Evento y estados tienen un color por categoría.")
+    st.dataframe(tramo, hide_index=True, width="stretch", height=560, column_config=columnas_numericas(tramo))
 
     st.subheader("Objetos temporales en una fila")
     fila_sel = st.number_input("Fila del vector de estado", min_value=0, max_value=len(res.vector_estado) - 1,
@@ -291,9 +282,8 @@ with tab_vec:
     fv = res.vector_estado[int(fila_sel)]
     st.markdown(f"**{fv.evento}** · reloj {num(fv.reloj)} min · alfombra: {fv.estado_alfombra.lower()} — {fv.detalle}")
     if fv.personas_en_sistema:
-        st.dataframe(pd.DataFrame(fv.personas_en_sistema).style.format(
-            {"Hora de llegada (min)": "{:.4f}", "Tiempo en el sistema (min)": "{:.4f}",
-             "Espera acumulada (min)": "{:.4f}"}, decimal=","), hide_index=True, width="stretch")
+        temp = pd.DataFrame(fv.personas_en_sistema)
+        st.dataframe(temp, hide_index=True, width="stretch", column_config=columnas_numericas(temp))
     else:
         st.caption("No hay personas en el sistema en este instante.")
 
@@ -318,9 +308,7 @@ with tab_int:
     _, tabla_eu = euler(p.largo_alfombra, p.paso_h, p.coeficientes)
     st.subheader("Tabla de Euler: X(t + h) = X(t) + h · dX/dt")
     df_eu = integracion_dataframe(tabla_eu, p.largo_alfombra)
-    st.dataframe(df_eu.style.format({"t": "{:.4f}", "t + h": "{:.4f}", "X (m)": "{:.4f}", "dX/dt (m/min)": "{:.4f}",
-                                     "X(t + h) (m)": "{:.4f}"}, decimal=","),
-                 hide_index=True, width="stretch", height=360)
+    st.dataframe(df_eu, hide_index=True, width="stretch", height=360, column_config=columnas_numericas(df_eu))
     paso = max(1, len(tabla_eu) // 400)
     mostrar(graficos.fig_integracion([0.0] + [f.t_sig for f in tabla_eu[::paso]],
                                      [0.0] + [f.x_sig for f in tabla_eu[::paso]], p.largo_alfombra,
@@ -328,9 +316,9 @@ with tab_int:
     if p.metodo_integracion == "rk4":
         _, tabla_rk = rk4(p.largo_alfombra, p.paso_h, p.coeficientes)
         st.subheader("Tabla de Runge-Kutta 4")
-        st.dataframe(pd.DataFrame([{"t": f.t, "X (m)": f.x, "k1": f.dxdt, "k2": f.k2, "k3": f.k3, "k4": f.k4,
-                                    "X(t + h) (m)": f.x_sig} for f in tabla_rk]).style.format("{:.4f}", decimal=","),
-                     hide_index=True, width="stretch", height=360)
+        df_rk = pd.DataFrame([{"t": f.t, "X (m)": f.x, "k1": f.dxdt, "k2": f.k2, "k3": f.k3, "k4": f.k4,
+                               "X(t + h) (m)": f.x_sig} for f in tabla_rk])
+        st.dataframe(df_rk, hide_index=True, width="stretch", height=360, column_config=columnas_numericas(df_rk))
 
 # ------------------------------------------------------------------ réplicas
 with tab_rep:
@@ -362,3 +350,83 @@ with tab_rep:
                           f"[{num(t['espera_maxima_IC95_min'][0])}; {num(t['espera_maxima_IC95_min'][1])}]",
                           f"{num(t['espera_maxima_min_observada'])} / {num(t['espera_maxima_max_observada'])}"],
             }), hide_index=True, width="stretch")
+
+# ------------------------------------------------------------------ planilla Excel / LibreOffice
+with tab_xls:
+    st.markdown("La planilla resuelve el mismo problema **sólo con fórmulas**, una fila por persona "
+                "(hoja *Simulacion*). Usa los mismos RND que la simulación, así que tiene que dar exactamente "
+                "lo mismo. Se abre en Excel, LibreOffice Calc o Google Sheets.")
+    d1, d2 = st.columns(2)
+    with d1:
+        if PLANILLA_REF.exists():
+            st.download_button("Descargar Excel de referencia", data=PLANILLA_REF.read_bytes(),
+                               file_name="alfombra_magica.xlsx", width="stretch",
+                               mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                               help="Parámetros del enunciado, semilla 2026. Es la que se compara abajo.")
+    with d2:
+        if st.button("Preparar Excel de esta corrida", width="stretch", key="btn_excel_corrida",
+                     help="Arma la planilla con los parámetros y la semilla de la última simulación."):
+            with st.spinner("Armando la planilla…"):
+                rep = st.session_state.get("replicas")
+                mc = None
+                if rep is not None:
+                    mc = [(res.semilla + i, c, e) for i, (c, e) in enumerate(zip(rep.colas_maximas, rep.esperas_maximas))]
+                st.session_state["excel_corrida"] = (planilla_bytes(p, res.semilla, mc), res.semilla)
+        if "excel_corrida" in st.session_state:
+            datos_x, sem_x = st.session_state["excel_corrida"]
+            st.download_button(f"Descargar Excel de esta corrida (semilla {sem_x})", data=datos_x,
+                               file_name=f"alfombra_magica_semilla_{sem_x}.xlsx", width="stretch",
+                               mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                               key="dl_excel_corrida")
+            st.caption("Las fórmulas se calculan al abrirla en Excel o LibreOffice. "
+                       + ("La planilla integra por Euler: con RK4 el tiempo de deslizamiento puede diferir."
+                          if p.metodo_integracion != "euler" else ""))
+
+    if not PLANILLA_REF.exists():
+        st.warning("No se encontró excel/alfombra_magica.xlsx. Generala con `python generar_excel.py`.")
+    else:
+        datos = datos_planilla(str(PLANILLA_REF), PLANILLA_REF.stat().st_mtime)
+        if not datos.con_valores:
+            st.warning("La planilla de referencia no tiene valores calculados. Abrila con Excel o LibreOffice, "
+                       "guardala y volvé a esta pestaña.")
+        else:
+            ref = corrida_referencia()
+            st.subheader("1 · Resultados: planilla contra simulación")
+            st.caption("Planilla de referencia (parámetros del enunciado, semilla 2026) contra la simulación por "
+                       "eventos con los mismos parámetros y la misma semilla.")
+            df_res = comparar_resultados(datos, ref)
+            for c in ("Planilla", "Simulación"):   # enteros sin decimales, el resto con 4
+                df_res[c] = [f"{v:.0f}" if float(v).is_integer() else f"{v:.4f}" for v in df_res[c]]
+            st.dataframe(df_res, hide_index=True, width="stretch")
+
+            st.subheader("2 · Fila por fila (hoja Simulacion)")
+            df_cmp, resumen = comparar(datos, ref)
+            ok = resumen["coinciden"] == resumen["filas"] == resumen["personas_simulacion"]
+            (st.success if ok else st.error)(
+                f"{resumen['coinciden']} de {resumen['filas']} personas coinciden en llegada, inicio del "
+                f"deslizamiento, espera y cola al llegar (la simulación tiene {resumen['personas_simulacion']}). "
+                f"Diferencia máxima en el inicio: {resumen['diferencia_maxima_min']:.1e} min.")
+            solo = st.toggle("Mostrar sólo las personas que esperaron", value=True, key="solo_esperaron")
+            vista_cmp = df_cmp[df_cmp["Espera · planilla"] > 1e-6] if solo else df_cmp
+            st.dataframe(vista_cmp, hide_index=True, width="stretch", height=380,
+                         column_config=columnas_numericas(vista_cmp))
+
+            st.subheader("3 · Las fórmulas de una fila, con la cuenta")
+            ids = df_cmp["Nº"].tolist()
+            defecto = ref.persona_espera_maxima if ref.persona_espera_maxima in ids else ids[0]
+            persona = st.selectbox("Persona", ids, index=ids.index(defecto), key="persona_formulas",
+                                   format_func=lambda n: f"P{n}" + (" (espera máxima)" if n == ref.persona_espera_maxima else ""))
+            st.dataframe(ejemplo_persona(datos, int(persona)), hide_index=True, width="stretch",
+                         column_config={"Celda": st.column_config.TextColumn(width="small"),
+                                        "Valor en la planilla": st.column_config.NumberColumn(format="%.4f", width="small"),
+                                        "Fórmula": st.column_config.TextColumn(width="medium"),
+                                        "Cuenta": st.column_config.TextColumn(width="large")})
+            st.caption("LMIN, LMAX, T45, TL, DL y TDESL son nombres definidos en la hoja Parametros "
+                       "(TDESL sale de la hoja Euler).")
+
+            with st.expander("Hoja Euler: primeras filas y la fila donde se llega a los 120 m"):
+                st.dataframe(pd.DataFrame(datos.euler), hide_index=True, width="stretch",
+                             column_config={"Valor": st.column_config.NumberColumn(format="%.4f")})
+            with st.expander("Hoja Parametros"):
+                st.dataframe(pd.DataFrame(datos.parametros_tabla).astype({"Fórmula o dato": str, "Valor": str}),
+                             hide_index=True, width="stretch")

@@ -53,11 +53,14 @@ python verificar_proyecto.py
 * **Ejecutar simulación** y **Generar muestras** (histograma de los TEL contra la U teórica, con prueba χ²).
 * **Resumen general**: tarjetas con cola máxima, espera máxima, llegadas/atendidas, limpiezas,
   cortes de 45' y tiempo de deslizamiento (Euler, RK4 y exacto).
-* **Vector de estado**: una fila por evento, paginado de a 300, coloreado con
-  `background_gradient` (verde = menor, rojo = mayor), filtro por evento, objetos temporales por
-  fila y **Descargar CSV** (`alfombra_magica.csv`, listo para LibreOffice Calc).
+* **Vector de estado**: una fila por evento, paginado de a 300 (tabla estándar de Streamlit), filtro
+  por evento, objetos temporales por fila y **Descargar CSV** (`alfombra_magica.csv`, listo para
+  LibreOffice Calc).
 * **Gráficos**, **tabla de Euler / RK4** y **réplicas** (frecuencia de la cola máxima y
   distribución de la espera máxima).
+* **Planilla (Excel)**: descarga la planilla de referencia o una armada con los parámetros de la
+  corrida, y compara la planilla con la simulación: indicadores, las 799 personas fila por fila y
+  las fórmulas de una fila con la cuenta hecha a mano.
 
 Eventos del vector: Inicio · Llegada persona · Fin deslizamiento · Corte 45 min · Fin corte 45 min ·
 Suspensión limpieza · Inicio limpieza · Fin limpieza · Fin simulación.
@@ -65,12 +68,13 @@ Suspensión limpieza · Inicio limpieza · Fin limpieza · Fin simulación.
 ## Verificación
 
 ```bash
-python verificar_proyecto.py          # 12 controles, incluida una prueba de punta a punta con AppTest
+python verificar_proyecto.py          # 13 controles, incluida una prueba de punta a punta con AppTest
 python verificar_proyecto.py --rapido # sin pytest ni AppTest
 ```
 
 Controla compilación, determinismo, conservación (llegadas = atendidas + en cola + en la alfombra),
-igualdad con la solución de Excel (5 personas y 14,5597 min con semilla 2026), que nadie suba
+igualdad con la solución de Excel (5 personas y 14,5597 min con semilla 2026), la planilla fila por
+fila (799 de 799 personas), que nadie suba
 durante una limpieza o un corte activo, el tiempo de deslizamiento (0,76 por Euler, 0,7191 exacto),
 que no haya eventos duplicados y el formato del CSV. Al final borra `__pycache__`.
 
