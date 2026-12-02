@@ -1,0 +1,55 @@
+{
+  "parametros": {
+    "llegada_media": 3.0,
+    "llegada_desvio": 0.08333333333333333,
+    "periodo_corte": 45.0,
+    "periodo_limpieza": 240.0,
+    "duracion_limpieza": 15.0,
+    "largo_alfombra": 120.0,
+    "coef_a": 0.6,
+    "coef_b": -0.15,
+    "coef_c": 8.0,
+    "metodo_integracion": "euler",
+    "paso_h": 0.01,
+    "tiempo_fin": 2400.0,
+    "modo": "un_pasajero",
+    "llegada_min": 2.9166666666666665,
+    "llegada_max": 3.0833333333333335
+  },
+  "semilla": 2026,
+  "tiempo_deslizamiento": {
+    "euler_min": 0.76,
+    "rk4_min": 0.72,
+    "exacto_min": 0.7191257583322537,
+    "usado_min": 0.76,
+    "usado_seg": 45.6
+  },
+  "corrida_principal": {
+    "semilla": 2026,
+    "tiempo_deslizamiento_min": 0.76,
+    "cola_maxima": 5,
+    "reloj_cola_maxima_min": 252.2785,
+    "espera_maxima_min": 14.5597,
+    "espera_maxima_mmss": "14' 33.58\"",
+    "persona_espera_maxima": 80,
+    "espera_promedio_min": 0.5835,
+    "personas_llegadas": 799,
+    "personas_iniciadas": 799,
+    "personas_atendidas": 799,
+    "cola_promedio_en_el_tiempo": 0.19426,
+    "limpiezas_realizadas": 10,
+    "cortes_45": 53,
+    "cortes_45_con_alguien_bajando": 3,
+    "cortes_45_que_demoraron_a_alguien": 0,
+    "en_cola_al_final": 0,
+    "en_alfombra_al_final": 0,
+    "eventos_procesados": 1688
+  },
+  "validacion_fila_por_persona": {
+    "cola_maxima": 5,
+    "espera_maxima": 14.559733333333298,
+    "persona_espera_maxima": 80
+  },
+  "replicas": null,
+  "sensibilidad": []
+}

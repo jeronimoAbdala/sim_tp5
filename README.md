@@ -1,143 +1,132 @@
-# Zapatería · Simulador de eventos discretos
+# Alfombra mágica – Simulación (Ejercicio 230)
 
-Aplicativo del TP: simula la atención de un **zapatero único** que atiende clientes
-(retiros y pedidos) y repara calzado, con interrupción/reanudación de la reparación,
-cierre de puerta y secado del cemento resuelto por **Runge-Kutta**.
+Resolución completa del ejercicio de Simulación (UTN FRC) de la alfombra mágica:
 
-La planilla original (`TP5.ods`) queda como **oráculo de validación**: la lógica de
-eventos de este motor se cruzó fila por fila contra ella. El entregable es este
-aplicativo, que supera la limitación de la planilla (se rompía con `#N/D` y nunca
-llegaba al cierre).
+* **Aplicación** con frontend en **Streamlit** y backend en Python puro (motor por eventos con agenda `heapq`).
+* **Planilla Excel** con fórmulas vivas.
+* **Documentación** paso a paso en [docs/SOLUCION.md](docs/SOLUCION.md).
 
----
+> Personas llegan cada 3' ± 5" (uniforme) a deslizarse por una alfombra de 120 m. Cada 45' se
+> suspenden las tiradas hasta que no haya nadie bajando; cada 4 hs se limpia durante 15' desde que
+> deja de haber gente bajando. La velocidad es **dX/dt = 0,6·X² − 0,15·X + 8** (t = 1 ≡ 1 min).
+> **¿Cuál es la cola máxima al cabo de 40 hs y la espera máxima en cola?**
 
-## Cómo correr
+## Respuesta
 
-Requiere **Node.js 18+**.
+| | Corrida de referencia (semilla 2026) | 1000 réplicas de 40 hs |
+|---|---|---|
+| Tiempo de deslizamiento | 0,76 min = 45,6 s (Euler, h = 0,01) · exacto 0,7191 min | – |
+| **Cola máxima** | **5 personas** (a los 252,28 min) | 5 en el 82,7 % · 6 en el 17,3 % · nunca > 6 |
+| **Espera máxima en cola** | **14,5597 min ≈ 14' 33,6"** (persona 80) | media 14,60 min · siempre < 15 min |
+
+La cola sólo se forma durante las limpiezas de 4 hs; el corte de cada 45' no llega a demorar a
+nadie. La explicación completa está en **[docs/SOLUCION.md](docs/SOLUCION.md)**.
+
+![Cola durante 40 hs](resultados/graficos/cola_40hs.png)
+
+## Instalar y correr
+
+Requiere Python 3.10 o superior (probado con 3.13; pensado para 3.14 en Windows).
 
 ```bash
-npm install
-npm run dev      # servidor de desarrollo (Vite) → http://localhost:5173
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
 ```
 
-Otros scripts:
+Se usa `python -m ...` porque en Windows pip suele instalar los comandos `streamlit` y `pytest` en
+una carpeta que no está en el PATH (`...\Python314\Scripts`), y entonces PowerShell no los
+encuentra.
+
+En Windows (PowerShell), si vas a correr scripts que imprimen caracteres especiales:
+
+```powershell
+$env:PYTHONIOENCODING='utf-8'
+python verificar_proyecto.py
+```
+
+## La aplicación
+
+* **Barra lateral**: llegadas (media ± desvío), largo de la alfombra, coeficientes de la ecuación,
+  método (Euler o RK4) y paso h, intervalo del corte, intervalo y duración de la limpieza,
+  horizonte y semilla (0 = aleatoria). Si cambiás algo después de simular, avisa que los
+  resultados están desactualizados.
+* **Ejecutar simulación** y **Generar muestras** (histograma de los TEL contra la U teórica, con prueba χ²).
+* **Resumen general**: tarjetas con cola máxima, espera máxima, llegadas/atendidas, limpiezas,
+  cortes de 45' y tiempo de deslizamiento (Euler, RK4 y exacto).
+* **Vector de estado**: una fila por evento, paginado de a 300 (tabla estándar de Streamlit), filtro
+  por evento, objetos temporales por fila y **Descargar CSV** (`alfombra_magica.csv`, listo para
+  LibreOffice Calc).
+* **Gráficos**, **tabla de Euler / RK4** y **réplicas** (frecuencia de la cola máxima y
+  distribución de la espera máxima).
+* **Planilla (Excel)**: descarga la planilla de referencia o una armada con los parámetros de la
+  corrida, y compara la planilla con la simulación: indicadores, las 799 personas fila por fila y
+  las fórmulas de una fila con la cuenta hecha a mano.
+
+Eventos del vector: Inicio · Llegada persona · Fin deslizamiento · Corte 45 min · Fin corte 45 min ·
+Suspensión limpieza · Inicio limpieza · Fin limpieza · Fin simulación.
+
+## Verificación
 
 ```bash
-npm run build    # type-check + build de producción en dist/
-npm run preview  # sirve el build de producción
+python verificar_proyecto.py          # 13 controles, incluida una prueba de punta a punta con AppTest
+python verificar_proyecto.py --rapido # sin pytest ni AppTest
 ```
 
----
+Controla compilación, determinismo, conservación (llegadas = atendidas + en cola + en la alfombra),
+igualdad con la solución de Excel (5 personas y 14,5597 min con semilla 2026), la planilla fila por
+fila (799 de 799 personas), que nadie suba
+durante una limpieza o un corte activo, el tiempo de deslizamiento (0,76 por Euler, 0,7191 exacto),
+que no haya eventos duplicados y el formato del CSV. Al final borra `__pycache__`.
 
-## Cómo se usa
+## Contenido del repositorio
 
-1. Ajustá los **parámetros** en la columna izquierda (todos editables).
-2. Presioná **Simular**.
-3. Mirá las **métricas**, recorré el **vector de estado** y hacé **clic en cualquier
-   fila** para ver los objetos temporales (clientes y pedidos) presentes en ese instante.
-4. Controlá la ventana de visualización con **Desde (j)** y **Cantidad (i)**.
-   La **última fila** (instante X) se muestra siempre, aunque la ventana no la incluya.
-5. Abajo está la tabla completa de **Runge-Kutta** del secado.
-
----
-
-## Arquitectura
-
-Estructura **por feature** (Clean Architecture pragmática), siguiendo la convención
-del equipo, con una adaptación justificada: **no hay backend**.
+El código está separado por concepto (servidor, cola, persona, contadores, eventos, agenda…). El
+mapa completo, con dónde se actualiza cada contador y el recorrido de un evento, está en
+**[docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)**.
 
 ```
-src/
-├── features/simulacion/
-│   ├── domain/          ← lógica pura del modelo (reemplaza a services/)
-│   │   ├── types.ts         tipos e interfaces del dominio
-│   │   ├── rng.ts           generador reproducible + variables aleatorias
-│   │   ├── rungeKutta.ts    RK4 del secado del cemento
-│   │   ├── engine.ts        motor de eventos discretos (simular)
-│   │   ├── metrics.ts       cálculo de métricas
-│   │   └── defaults.ts      parámetros por defecto
-│   ├── hooks/
-│   │   └── useSimulacion.ts estado de UI + corre el motor (useMemo)
-│   ├── components/      ← UI exclusiva de la feature
-│   ├── simulacion.css
-│   └── index.ts         barrel
-└── shared/utils/        ← utilidades genéricas (formateo)
+app.py                         ← arma la página (sólo llama a interfaz/)
+interfaz/                      ← FRONTEND: barra lateral, resumen, muestras y una pestaña por archivo
+src/alfombra_magica/           ← BACKEND
+├── parametros.py              datos del problema
+├── aleatorios/                RND y distribución de las llegadas
+├── deslizamiento/             Euler, RK4 y solución exacta
+├── modelo/                    persona, cola, alfombra (servidor), contadores, eventos, estados
+├── motor/                     agenda (heapq), qué hace cada evento, vector de estado, bucle principal
+├── analisis/                  réplicas, fila por persona, tablas, gráficos
+└── planilla/                  generar el Excel y compararlo con la simulación
+verificar_proyecto.py          ← suite de autocontrol
+simular.py · generar_excel.py  ← línea de comandos
+excel/ · docs/ · resultados/ · tests/ · enunciado/
 ```
 
-**Adaptación a la arquitectura de referencia.** El skill del equipo asume apps con
-servidor (React Query + Axios + React Router). Acá el cómputo es 100% local y
-determinístico, así que:
+## Línea de comandos (sin la app)
 
-- En lugar de `services/` con llamadas HTTP, hay un **`domain/`** de módulos TypeScript
-  puros (el "servicio" es el propio motor de simulación).
-- En lugar de **React Query** (estado de servidor), el resultado se memoiza con
-  `useMemo` sobre los parámetros — es **client state**, que la propia guía resuelve con
-  `useState`/`useMemo`.
-- **Sin React Router**: es una sola pantalla.
+```bash
+python simular.py                    # corrida principal + 1000 réplicas + sensibilidad + gráficos
+python simular.py --semilla 7        # otra corrida
+python simular.py --metodo analitico # tiempo de deslizamiento exacto
+python simular.py --replicas 0 --sin-sensibilidad   # sólo la corrida principal
+python generar_excel.py              # regenera la planilla
+python -m pytest -q                  # pruebas unitarias
+```
 
-Se mantiene lo no negociable: estructura por feature, separación de responsabilidades,
-TypeScript estricto sin `any`, y `shared/` que nunca importa de `features/`.
+## La planilla Excel
 
----
+`excel/alfombra_magica.xlsx` resuelve el ejercicio **sólo con fórmulas**: hojas Parametros, Euler,
+Simulacion (una fila por persona), Resultados (con chequeo automático contra Python),
+Vector_estado y Montecarlo. Con `Usar RND fijos = 1` usa los mismos números aleatorios que Python
+(resultados idénticos); con `0` usa `ALEATORIO()` y cada **F9** es una corrida nueva.
 
-## Modelo de la simulación
+## Archivos de resultados
 
-- **Reloj en minutos** desde la apertura (8:00 = minuto 0). Cierre de puerta a las
-  16:00 = **minuto 480**.
-- **Eventos**: Llegada Cliente · Fin Atención · Fin Reparación. El próximo evento es el
-  mínimo de los tres relojes futuros.
-- **Variables aleatorias** (se muestra el RND usado para cada una):
-  - Llegadas: exponencial negativa, `-media·ln(1−rnd)`.
-  - Tipo de cliente: uniforme, `rnd < probRetiro ⇒ Retiro`.
-  - Atención: uniforme `[2, 4]` min.
-  - Reparación: uniforme `[7, 23]` min **+ tiempo de secado**.
-- **Prioridad clientes > reparación**: al llegar un cliente mientras se repara, se
-  **interrumpe** la reparación (se guarda el tiempo faltante) y se **reanuda** exacto
-  cuando se vacía la cola de clientes.
-- **Secado (Runge-Kutta)**: `dS/dt = 31·S + 5`, RK4 con `h = 0.01`, seco al superar `S = 60`.
-  Es determinístico ⇒ el tiempo de secado es **constante** (≈ 12 min con los valores por
-  defecto) y se suma a cada reparación.
-
-### Decisiones de modelado
-
-Algunas reglas del enunciado admiten interpretación. Se tomaron estas (todas
-**parametrizables** y fáciles de cambiar en el código si la cátedra define otra cosa):
-
-- **(2.A) Retiro sin stock**: si llega un cliente de Retiro y **no hay pares listos**, se
-  retira sin ser atendido y se cuenta como **cliente perdido**. Si había stock al llegar
-  pero se agotó mientras esperaba, también se contabiliza como perdido al momento de ser
-  atendido (el stock se descuenta recién en *Fin Atención*, como en la planilla, y nunca
-  queda negativo).
-- **(2.B) Cierre de puerta**: a partir del minuto 480 **no entran más clientes** (la
-  próxima llegada que caería ≥ 480 se descarta). Las reparaciones pendientes **sí**
-  continúan después del cierre; ese tiempo se mide en *Min. tras cierre*.
-- **(2.C) Secado**: forma parte del tiempo de reparación (se suma a la demora del
-  zapatero), no es un proceso en paralelo.
-- **(2.D) Estado inicial**: 10 pares listos, 3 pedidos en cola de reparación, 1 cliente
-  siendo atendido + 1 esperando (todo editable).
-- **(2.E) Métricas**: porcentajes de uso del zapatero, pares reparados, clientes
-  perdidos, tiempo tras el cierre y promedios de cola. **Conviene confirmar con la
-  cátedra** el set exacto de métricas pedidas.
-
----
-
-## Mapeo con las consignas
-
-| Consigna | Dónde |
-|---|---|
-| Hasta 100.000 iteraciones **o** tiempo X (lo que ocurra primero) | `engine.ts` (bucle) + `maxIteraciones` / `tiempoX` |
-| Mostrar **i** filas desde la **j** | controles *Desde (j)* / *Cantidad (i)* |
-| Mostrar la **fila final** en X sin objetos temporales | fila *Corte (X)*, siempre visible |
-| Todos los parámetros modificables | formulario *Parámetros* |
-| Mostrar el **RND** de cada variable aleatoria | columnas RND (resaltadas) |
-| Mostrar atributos de los **objetos** de una fila | panel *Objetos en el sistema* (clic en fila) |
-| Mostrar la tabla de **Runge-Kutta** | panel *Runge-Kutta* |
-
----
-
-## Reproducibilidad
-
-El generador de números aleatorios está **sembrado** (parámetro *Semilla RND*). Con los
-mismos parámetros y la misma semilla, la corrida es idéntica — útil para comparar contra
-la planilla y para corregir.
-# sim_tp5
+| Archivo | Contenido |
+|---------|-----------|
+| `resultados/resumen.json` | Todos los resultados (corrida, réplicas, sensibilidad) |
+| `resultados/vector_estado.csv` | Vector de estado completo (1685 filas) |
+| `resultados/personas.csv` | Llegada, inicio, fin y espera de cada persona |
+| `resultados/integracion_euler.csv` | Tabla de Euler paso a paso |
+| `resultados/integracion_comparacion.csv` | Euler vs RK4 vs exacta para varios h |
+| `resultados/montecarlo.csv` | Cola y espera máximas de cada réplica |
+| `resultados/sensibilidad.csv` | Resultados por método de integración e interpretación |
+| `resultados/rnd_corrida_principal.txt` | RND usados en la corrida de referencia |
