@@ -53,9 +53,14 @@ python verificar_proyecto.py
 * **Ejecutar simulación** y **Generar muestras** (histograma de los TEL contra la U teórica, con prueba χ²).
 * **Resumen general**: tarjetas con cola máxima, espera máxima, llegadas/atendidas, limpiezas,
   cortes de 45' y tiempo de deslizamiento (Euler, RK4 y exacto).
-* **Vector de estado**: una fila por evento, paginado de a 300 (tabla estándar de Streamlit), filtro
+* **Vector de estado**: una fila por evento, paginado de a 300, con los encabezados agrupados por la
+  teoría (objeto permanente en azul, objeto temporal en naranja) o como tabla interactiva, filtro
   por evento, objetos temporales por fila y **Descargar CSV** (`alfombra_magica.csv`, listo para
   LibreOffice Calc).
+* **Números aleatorios**: generador de Python o congruencial (mixto o multiplicativo, con a, c, m y
+  X0 = semilla); cada RND de la corrida con la fila del vector donde se usa; pruebas χ² y KS.
+* **Uso del servidor**: ocupación de la alfombra, tiempo en cada estado, cola promedio, porcentaje
+  que esperó y tiempo promedio en el sistema.
 * **Gráficos**, **tabla de Euler / RK4** y **réplicas** (frecuencia de la cola máxima y
   distribución de la espera máxima).
 * **Planilla (Excel)**: descarga la planilla de referencia o una armada con los parámetros de la
@@ -68,7 +73,7 @@ Suspensión limpieza · Inicio limpieza · Fin limpieza · Fin simulación.
 ## Verificación
 
 ```bash
-python verificar_proyecto.py          # 13 controles, incluida una prueba de punta a punta con AppTest
+python verificar_proyecto.py          # 16 controles, incluida una prueba de punta a punta con AppTest
 python verificar_proyecto.py --rapido # sin pytest ni AppTest
 ```
 

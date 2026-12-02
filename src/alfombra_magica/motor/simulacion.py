@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..aleatorios.generador import GeneradorRND
+from ..aleatorios.generador import crear_generador
 from ..deslizamiento.integracion import tiempo_deslizamiento
 from ..modelo import Alfombra
 from ..modelo.eventos import FIN_SIMULACION, INICIO
@@ -18,7 +18,7 @@ def simular(p: Parametros = Parametros(), semilla: int | None = 2026,
     """Corre todo el horizonte. semilla = 0 o None -> aleatoria (queda en Resultado.semilla)."""
     est = EstadoSimulacion(
         p=p,
-        rnd=GeneradorRND(semilla, rnds_fijos),
+        rnd=crear_generador(p, semilla, rnds_fijos),
         tiempo_deslizamiento=tiempo_deslizamiento(p.metodo_integracion, p.largo_alfombra, p.paso_h, p.coeficientes),
         alfombra=Alfombra(un_solo_carril=p.modo != "simultaneo"),
     )
@@ -31,7 +31,9 @@ def simular(p: Parametros = Parametros(), semilla: int | None = 2026,
         evento = est.agenda.proximo()
         if evento.tiempo > p.tiempo_fin + 1e-9:
             break
-        est.contadores.acumular_area_cola(len(est.cola), evento.tiempo - est.reloj)
+        transcurrido = evento.tiempo - est.reloj
+        est.contadores.acumular_area_cola(len(est.cola), transcurrido)
+        est.contadores.acumular_tiempo_alfombra(est.alfombra.estado(), not est.alfombra.esta_vacia(), transcurrido)
         est.reloj = evento.tiempo
 
         efecto = QUE_HACER[evento.nombre](est, evento)
@@ -43,7 +45,9 @@ def simular(p: Parametros = Parametros(), semilla: int | None = 2026,
         if evento.nombre == FIN_SIMULACION:
             break
 
-    est.contadores.acumular_area_cola(len(est.cola), p.tiempo_fin - est.reloj)
+    resto = p.tiempo_fin - est.reloj
+    est.contadores.acumular_area_cola(len(est.cola), resto)
+    est.contadores.acumular_tiempo_alfombra(est.alfombra.estado(), not est.alfombra.esta_vacia(), resto)
     en_cola = est.cola.personas()
     return Resultado(
         parametros=p,
@@ -54,6 +58,7 @@ def simular(p: Parametros = Parametros(), semilla: int | None = 2026,
         vector_estado=est.vector,
         traza_cola=est.traza_cola,
         rnds=est.rnd.usados,
+        pasos_rnd=est.rnd.pasos,
         intervalos_limpieza=est.intervalos_limpieza,
         intervalos_corte=est.intervalos_corte,
         en_cola_al_final=len(en_cola),

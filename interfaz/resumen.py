@@ -29,7 +29,10 @@ def tiempos_deslizamiento(p) -> tuple[float, float, float | None]:
 def mostrar(res: Resultado) -> None:
     p, c = res.parametros, res.contadores
     st.header("Resumen general")
-    st.caption(f"Horizonte: {num(p.tiempo_fin / 60, 1)} hs = {num(p.tiempo_fin, 0)} min · semilla {res.semilla} · "
+    generador = {"python": "Python", "congruencial_mixto": "congruencial mixto",
+                 "congruencial_multiplicativo": "congruencial multiplicativo"}[p.generador]
+    st.caption(f"Horizonte: {num(p.tiempo_fin / 60, 1)} hs = {num(p.tiempo_fin, 0)} min · RND: {generador}, "
+               f"semilla {res.semilla} · "
                f"{len(res.vector_estado)} filas en el vector de estado. Cada persona baja en "
                f"{num(res.tiempo_deslizamiento)} min y llegan cada ~{num(p.llegada_media, 2)} min, así que la cola "
                "se forma durante las limpiezas, cuando las tiradas están suspendidas.")
@@ -63,3 +66,18 @@ def mostrar(res: Resultado) -> None:
         tarjeta("Tiempo de deslizamiento", f"{num(res.tiempo_deslizamiento)} min",
                 f"Euler {num(t_eu)} · RK4 {num(t_rk)} · {txt_exacto} (h = {num(p.paso_h)}). "
                 f"La simulación usa {'Euler' if p.metodo_integracion == 'euler' else 'Runge-Kutta 4'}.")
+
+    st.subheader("Uso del servidor y otras métricas")
+    fila3 = st.columns(4)
+    with fila3[0]:
+        tarjeta("Ocupación de la alfombra", f"{num(100 * res.ocupacion, 2)} %",
+                f"Tiempo con alguien bajando: {num(c.tiempo_ocupada, 2)} de {num(p.tiempo_fin, 0)} min.")
+    with fila3[1]:
+        tarjeta("Cola promedio en el tiempo (personas)", f"{num(res.cola_promedio_tiempo)}",
+                "Área bajo la curva de la cola (∑ cola × tiempo) dividida por el horizonte.")
+    with fila3[2]:
+        tarjeta("Personas que esperaron", f"{num(100 * c.porcentaje_esperaron, 2)} %",
+                f"{c.esperaron} de {c.iniciadas}; esperaron en promedio {num(c.espera_promedio_de_los_que_esperaron)} min.")
+    with fila3[3]:
+        tarjeta("Tiempo promedio en el sistema", f"{num(c.tiempo_promedio_en_sistema)} min",
+                "Espera en cola + deslizamiento, de las personas que terminaron de bajar.")

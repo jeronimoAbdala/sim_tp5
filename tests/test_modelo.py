@@ -100,3 +100,26 @@ def test_rnds_fijos_reproducen_la_corrida(corrida):
     r2 = simular(P, rnds_fijos=corrida.rnds)
     assert r2.cola_maxima == corrida.cola_maxima
     assert r2.espera_maxima == corrida.espera_maxima
+
+
+# ----------------------------------------------------------------------- generador congruencial
+def test_congruencial_mixto_periodo_completo():
+    from alfombra_magica.aleatorios.congruencial import periodo_medido
+    assert periodo_medido(21, 7, 64, 1) == 64
+
+
+def test_congruencial_multiplicativo_periodo_m_sobre_4():
+    from alfombra_magica.aleatorios.congruencial import periodo_medido
+    assert periodo_medido(13, 0, 64, 1) == 16
+
+
+def test_simulacion_con_congruencial_es_reproducible():
+    p = replace(P, generador="congruencial_mixto")
+    a, b = simular(p, semilla=2027), simular(p, semilla=2027)
+    assert a.resumen() == b.resumen()
+    assert a.pasos_rnd[0].x_sig == (1664525 * 2027 + 1013904223) % 2**32
+
+
+def test_estados_de_la_alfombra_suman_el_horizonte(corrida):
+    assert sum(corrida.contadores.tiempo_por_estado.values()) == pytest.approx(P.tiempo_fin)
+    assert corrida.ocupacion == pytest.approx(799 * 0.76 / 2400)

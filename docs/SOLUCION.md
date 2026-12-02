@@ -539,7 +539,10 @@ el instante de la fila elegida (Nº, estado, llegada, tiempo en el sistema y esp
 | Determinismo | la misma semilla da la misma cantidad de eventos y el mismo resumen; una semilla aleatoria registrada se puede repetir |
 | Conservación | llegadas = atendidas + en cola + en la alfombra al cierre (10 semillas × 4 horizontes, algunos que cortan en plena limpieza) |
 | Solución de Excel | semilla 2026 → cola máxima 5 (a los 252,28 min) y espera máxima 14,5597, igual que la planilla |
-| Planilla fila por fila | las 799 personas de la hoja *Simulacion* (llegada, inicio, espera, cola) y los 7 indicadores de *Resultados* coinciden con la simulación |
+| Planilla fila por fila | las 799 personas de la hoja *Simulacion* (llegada, inicio, espera, cola) y los 10 indicadores de *Resultados* coinciden con la simulación |
+| Generador congruencial | la fórmula paso a paso, el redondeo y el período (m para el mixto, m/4 para el multiplicativo) medido en generadores chicos |
+| Simulación con congruencial | cruzada con la lógica del Excel y conservación, con los dos tipos |
+| Uso del servidor | los estados de la alfombra suman el horizonte y la ocupación es Σ tiempo bajando / T |
 | Validación cruzada | inicios idénticos al algoritmo fila-por-persona del Excel en 40 semillas |
 | Suspensiones | nadie sube durante una limpieza ni con un corte activo (por intervalos y por el vector de estado), un solo carril, la limpieza empieza en su marca o cuando alguien termina |
 | Deslizamiento | Euler h = 0,01 → 0,76 min; exacto → 0,7191 min |
@@ -577,3 +580,49 @@ demoraron a alguien ahora cuenta cortes distintos y no eventos.
 
 Las dos últimas se armaron con *Preparar Excel de esta corrida*, se recalcularon con LibreOffice y
 se compararon fila por fila (diferencia máxima ≈ 5·10⁻¹² min).
+
+### 12.9 Números aleatorios, uso del servidor y encabezados con la teoría
+
+**De dónde salen los RND.** La barra lateral permite elegir el generador:
+
+| Generador | Fórmula | Condiciones | Período |
+|-----------|---------|-------------|--------:|
+| Python (por defecto) | Mersenne Twister, `random.Random(semilla)` | — | 2^19937 − 1 |
+| Congruencial mixto | X(i+1) = (a·X(i) + c) mod m | c y m primos entre sí; a − 1 divisible por los primos de m; a = 1 + 4k si m es múltiplo de 4 | m |
+| Congruencial multiplicativo | X(i+1) = a·X(i) mod m | m = 2^g, a = 8t ± 3, X0 impar | m/4 |
+
+Valores por defecto del congruencial: a = 1.664.525, c = 1.013.904.223, m = 2^32 (cumplen las
+condiciones; a·m < 2^53, así la planilla calcula `MOD` sin perder precisión). Con el congruencial
+la semilla es X0 y RND = X(i+1)/m redondeado a 4 decimales. La pestaña **Números aleatorios**
+muestra el generador, si cumple las condiciones, **cada RND de la corrida** (X(i), a·X(i) + c,
+X(i+1), RND, la fila del vector de estado donde se usó y para qué) y las pruebas χ² y
+Kolmogorov-Smirnov. La planilla generada con el congruencial tiene una hoja **RND** con la fórmula
+`MOD` en cada fila, y la hoja Simulacion toma los RND de ahí.
+
+**Uso del servidor y más métricas.** Antes de cada evento se acumula cuánto tiempo pasó la alfombra
+en su estado actual (`acumular_tiempo_alfombra()`), igual que el área de la cola.
+
+| Indicador | Python, semilla 2026 | Congruencial mixto, X0 = 2027 | Congruencial multiplicativo, X0 = 2027 |
+|-----------|---------------------:|------------------------------:|---------------------------------------:|
+| Cola máxima | 5 (252,28 min) | 5 (254,51 min) | 5 (254,89 min) |
+| Espera máxima | 14,5597 min (P80) | 14,7072 min (P320) | 14,9828 min (P240) |
+| Personas que llegaron | 799 | 800 | 800 |
+| Ocupación de la alfombra | 25,30 % | 25,33 % | 25,32 % |
+| Cola promedio en el tiempo | 0,1943 | 0,1753 | 0,1690 |
+| Personas que esperaron | 7,76 % | 7,12 % | 6,88 % |
+| Tiempo promedio en el sistema | 1,3435 min | 1,2859 min | 1,2678 min |
+
+Con el generador de Python los resultados son los mismos de siempre. Con los congruenciales cambian
+un poco porque es otra muestra de números aleatorios, pero la cola máxima sigue en 5 y la espera
+máxima sigue por debajo de 15 min, como predice el análisis de la sección 6. La ocupación es
+≈ 799 × 0,76 / 2400 ≈ 25,3 %.
+
+**Encabezados con la teoría.** El vector de estado se muestra con dos filas de encabezado: la de
+arriba nombra cada grupo con el término de la materia (evento y reloj, variable aleatoria, eventos
+temporizados, **objeto permanente: alfombra (servidor)** en azul, acumuladores, **objeto temporal:
+persona (cliente)** en naranja). Ver `docs/ARQUITECTURA.md`, secciones 7 y 8.
+
+**Planilla.** Se comprobó con LibreOffice que la planilla coincide con la simulación con los tres
+generadores: 799/799 personas (Python), 800/800 (mixto, X0 = 2027) y 500/500 (multiplicativo,
+X0 = 12345, 25 hs), y los 10 indicadores de *Resultados* (se agregaron ocupación, porcentaje que
+esperó y tiempo promedio en el sistema).

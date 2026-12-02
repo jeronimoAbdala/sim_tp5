@@ -24,6 +24,12 @@ class Parametros:
     metodo_integracion: str = "euler"    # "euler" | "rk4" | "analitico"
     paso_h: float = 0.01                 # paso de integración (t = 1 ≡ 1 minuto)
 
+    # --- Números aleatorios: "python" | "congruencial_mixto" | "congruencial_multiplicativo" ---
+    generador: str = "python"
+    gcl_a: int = 1664525          # X(i+1) = (a·X(i) + c) mod m
+    gcl_c: int = 1013904223
+    gcl_m: int = 2 ** 32
+
     # --- Horizonte ---
     tiempo_fin: float = 40 * 60.0        # 40 horas = 2400 minutos
 

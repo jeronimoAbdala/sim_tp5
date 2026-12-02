@@ -141,6 +141,73 @@ def c_planilla_filas():
             f"{len(rr)}/{len(rr)} indicadores; diferencia máxima {res['diferencia_maxima_min']:.1e} min")
 
 
+@control("Generador congruencial: fórmula, redondeo y período (mixto m, multiplicativo m/4)")
+def c_congruencial():
+    from alfombra_magica.aleatorios.congruencial import (
+        MIXTO, MULTIPLICATIVO, GeneradorCongruencial, periodo_medido, periodo_teorico,
+    )
+    from alfombra_magica.aleatorios.generador import crear_generador
+    # fórmula paso a paso con los valores por defecto
+    g = GeneradorCongruencial(1664525, 1013904223, 2**32, 2027)
+    x = 2027
+    for _ in range(1000):
+        paso = g.siguiente()
+        x_sig = (1664525 * x + 1013904223) % 2**32
+        assert paso.x == x and paso.x_sig == x_sig
+        assert paso.rnd == min(math.floor(x_sig / 2**32 * 10_000 + 0.5) / 10_000, 0.9999), (x_sig, paso.rnd)
+        x = x_sig
+    # período: Hull-Dobell (mixto) y m/4 (multiplicativo), medido con m chicos
+    for a, c, m in ((21, 7, 64), (5, 3, 256), (1 + 4 * 37, 11, 2**12)):
+        assert periodo_medido(a, c, m, 1) == m == periodo_teorico(MIXTO, a, c, m, 1), (a, c, m)
+    for a, m in ((13, 64), (11, 256), (8 * 25 + 3, 2**12)):
+        assert periodo_medido(a, 0, m, 1) == m // 4 == periodo_teorico(MULTIPLICATIVO, a, 0, m, 1), (a, m)
+    # la simulación usa ese generador y la semilla es X0
+    p = Parametros(generador=MIXTO)
+    r = simular(p, semilla=2027)
+    assert r.pasos_rnd[0].x == 2027 and r.rnds == [x.rnd for x in r.pasos_rnd]
+    assert crear_generador(p, 2027).siguiente() == r.rnds[0]
+    try:
+        simular(Parametros(generador=MULTIPLICATIVO), semilla=2026)
+        raise AssertionError("el multiplicativo tendría que rechazar una semilla par")
+    except ValueError:
+        pass
+    return f"1000 pasos verificados; período m y m/4 medidos en 6 generadores; primer RND {r.rnds[0]:.4f}"
+
+
+@control("Simulación con generador congruencial: cruzada con la lógica del Excel y conservación")
+def c_congruencial_simulacion():
+    from alfombra_magica.aleatorios.congruencial import MIXTO, MULTIPLICATIVO
+    casos = 0
+    for gen in (MIXTO, MULTIPLICATIVO):
+        for s in (1, 2027, 4097, 123457):
+            p = Parametros(generador=gen)
+            r = simular(p, semilla=s, guardar_vector=False)
+            res = resumen_por_persona(simular_por_persona(r.rnds, p), p)
+            assert res["cola_maxima"] == r.cola_maxima and abs(res["espera_maxima"] - r.espera_maxima) < 1e-9, (gen, s)
+            assert r.personas_llegadas == r.personas_atendidas + r.en_cola_al_final + r.en_alfombra_al_final
+            casos += 1
+    return f"{casos} corridas (mixto y multiplicativo)"
+
+
+@control("Uso del servidor: los estados suman el horizonte y la ocupación es Σ tiempo bajando / T")
+def c_uso_servidor():
+    for s in SEMILLAS:
+        for fin in (2400.0, 1234.567):
+            p = Parametros(tiempo_fin=fin)
+            r = simular(p, semilla=s, guardar_vector=False)
+            c = r.contadores
+            assert abs(sum(c.tiempo_por_estado.values()) - fin) < 1e-6, (s, fin)
+            bajando = sum(min(x.fin, fin) - x.inicio for x in r.personas if x.inicio is not None and x.inicio < fin)
+            assert abs(c.tiempo_ocupada - bajando) < 1e-6, (s, fin, c.tiempo_ocupada, bajando)
+            esperaron = sum(1 for x in r.personas if x.inicio is not None and x.espera > 1e-9)
+            assert c.esperaron == esperaron
+            terminaron = [x for x in r.personas if x.fin is not None and x.fin <= fin + 1e-9]
+            assert abs(c.tiempo_promedio_en_sistema - sum(x.fin - x.llegada for x in terminaron) / len(terminaron)) < 1e-9
+    r = simular(semilla=SEMILLA_REF, guardar_vector=False)
+    return (f"ocupación {100 * r.ocupacion:.2f} % · esperaron {100 * r.contadores.porcentaje_esperaron:.2f} % · "
+            f"tiempo en el sistema {r.contadores.tiempo_promedio_en_sistema:.4f} min")
+
+
 @control("Validación cruzada con la lógica del Excel en 40 semillas")
 def c_cruzada():
     for s in range(1, 41):
@@ -301,12 +368,28 @@ def c_apptest():
     at.selectbox(key="persona_formulas").set_value(1).run()
     sin_excepciones("fórmulas de otra persona")
 
+    boton("Probar el generador").click().run()
+    sin_excepciones("pruebas del generador")
+    at.radio(key="vista_vector").set_value("Tabla interactiva (ordenar y buscar)").run()
+    sin_excepciones("vista interactiva")
+    at.radio(key="vista_vector").set_value("Agrupada por la teoría").run()
+    for generador, semilla in (("Congruencial mixto", 2027), ("Congruencial multiplicativo", 2027)):
+        at.selectbox(key="generador").set_value(generador).run()
+        at.number_input(key="semilla").set_value(semilla).run()
+        boton("Ejecutar simulación").click().run()
+        sin_excepciones(generador)
+        boton("Probar el generador").click().run()
+        sin_excepciones(f"{generador}: pruebas")
+    at.selectbox(key="generador").set_value("Python (Mersenne Twister)").run()
+    at.number_input(key="semilla").set_value(SEMILLA_REF).run()
+
     at.selectbox(key="metodo").set_value("Runge-Kutta 4").run()
     boton("Ejecutar simulación").click().run()
     sin_excepciones("RK4")
     tarjetas = {m.label: m.value for m in at.metric}
     assert tarjetas.get("Cola máxima") == "5 personas", tarjetas
-    return "carga, simulación, muestras, aviso de desactualizado, paginación, filtro, réplicas, planilla y RK4"
+    return ("carga, simulación, muestras, aviso de desactualizado, paginación, filtro, vistas del vector, "
+            "réplicas, planilla, generadores congruenciales y RK4")
 
 
 def limpiar_pycache() -> int:
@@ -329,7 +412,8 @@ def main(argv=None) -> int:
     print("=" * 70)
     print(" Verificación del proyecto · Alfombra mágica")
     print("=" * 70)
-    for c in (c_compilacion, c_determinismo, c_conservacion, c_excel, c_planilla_filas, c_cruzada, c_suspensiones,
+    for c in (c_compilacion, c_determinismo, c_conservacion, c_excel, c_planilla_filas, c_congruencial,
+              c_congruencial_simulacion, c_uso_servidor, c_cruzada, c_suspensiones,
               c_deslizamiento, c_duplicados, c_inicio, c_csv):
         c()
     if not a.rapido:

@@ -72,7 +72,7 @@ def leer_planilla(ruta: str | Path) -> DatosPlanilla:
     # --- hoja Resultados (indicadores principales)
     rf, rv = wb_f["Resultados"], wb_v["Resultados"]
     resultados = []
-    for r in range(4, 13):
+    for r in range(4, 16):
         if rf.cell(r, 1).value:
             resultados.append({"Celda": f"B{r}", "Indicador": rf.cell(r, 1).value,
                                "Fórmula": rf.cell(r, 2).value, "Valor": rv.cell(r, 2).value})
@@ -143,6 +143,7 @@ def comparar_resultados(datos: DatosPlanilla, res: Resultado) -> pd.DataFrame:
     sim = {
         "B4": m.cola_maxima, "B5": m.reloj_cola_maxima, "B6": m.espera_maxima, "B8": m.persona_espera_maxima,
         "B9": m.llegadas, "B11": m.espera_promedio, "B12": res.tiempo_deslizamiento,
+        "B13": res.ocupacion, "B14": m.porcentaje_esperaron, "B15": m.tiempo_promedio_en_sistema,
     }
     filas = []
     for r in datos.resultados:
@@ -188,7 +189,8 @@ def ejemplo_persona(datos: DatosPlanilla, n: int) -> pd.DataFrame:
         cuenta_k = f"nadie bajaba en la marca → empieza en {_n(v['J'], 0)}"
     en_limpieza = v["J"] not in (0, None) and igual(v["M"], v["L"]) and not igual(v["M"], v["I"])
     cuentas = {
-        "B": "RND generado por Python con la semilla de la simulación",
+        "B": (f"viene de la hoja RND: {datos.formulas[r]['B'][1:]} (generador congruencial)"
+              if str(datos.formulas[r]["B"]).startswith("=RND") else "RND generado por Python con la semilla de la simulación"),
         "C": f"FIJOS = 1 → se usa el RND fijo {_n(v['B'])}",
         "D": f"{_n(lmin)} + {_n(v['C'])} · ({_n(lmax)} − {_n(lmin)}) = {_n(v['D'])}",
         "E": f"{_n(a['E'])} + {_n(v['D'])} = {_n(v['E'])}",
@@ -209,6 +211,10 @@ def ejemplo_persona(datos: DatosPlanilla, n: int) -> pd.DataFrame:
         "R": f"{_n(v['E'])} ≤ TFIN → {_n(v['R'], 0)}",
         "S": f"cola que cuenta para el máximo: {_n(v['S'], 0)}",
         "T": f"espera que cuenta para el máximo: {_n(v['T'])}",
+        "U": (f"mín({_n(v['N'])}; TFIN) − {_n(v['M'])} = {_n(v['U'])}" if isinstance(v["U"], (int, float)) and v["U"]
+              else "no baja dentro del horizonte → 0"),
+        "V": (f"{_n(v['N'])} − {_n(v['E'])} = {_n(v['V'])}" if isinstance(v["V"], (int, float))
+              else "no terminó dentro del horizonte"),
     }
     filas = []
     for letra in LETRAS[1:]:

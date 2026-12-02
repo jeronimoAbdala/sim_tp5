@@ -46,6 +46,7 @@ class FilaVector:
     espera_acumulada: float
     cola_maxima: int
     espera_maxima: float
+    tiempo_ocupada: float
     # persona del evento (objeto temporal)
     persona_n: int | None
     persona_estado: str | None
@@ -82,6 +83,7 @@ def armar_fila(est: EstadoSimulacion, evento: str, efecto: Efecto) -> FilaVector
         espera_acumulada=c.espera_acumulada,
         cola_maxima=c.cola_maxima,
         espera_maxima=c.espera_maxima,
+        tiempo_ocupada=c.tiempo_ocupada,
         persona_n=foto.get("Nº"),
         persona_estado=foto.get("Estado"),
         persona_llegada=foto.get("Hora de llegada (min)"),

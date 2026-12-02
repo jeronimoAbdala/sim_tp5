@@ -75,7 +75,7 @@ def llegada_persona(est: EstadoSimulacion, ev: EventoAgendado) -> Efecto:
 
 def fin_deslizamiento(est: EstadoSimulacion, ev: EventoAgendado) -> Efecto:
     persona = est.alfombra.bajar(ev.persona_id)
-    est.contadores.contar_fin()
+    est.contadores.contar_fin(persona)
     detalle = f"P{persona.id} termina de bajar"
     if est.alfombra.esta_vacia():
         if est.alfombra.limpieza_pendiente:
