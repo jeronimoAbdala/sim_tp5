@@ -26,6 +26,7 @@ from alfombra_magica import (  # noqa: E402
     simular, simular_por_persona, rk4,
 )
 from alfombra_magica import graficos  # noqa: E402
+from alfombra_magica.tablas import vector_a_registros  # noqa: E402
 
 RES = RAIZ / "resultados"
 GRAF = RES / "graficos"
@@ -68,7 +69,8 @@ def main(argv=None):
 
     # ---------------------------------------------------------------- 2. corrida principal
     r = simular(p, semilla=a.semilla)
-    _csv(RES / "vector_estado.csv", r.vector_estado)
+    _csv(RES / "vector_estado.csv", [{k: (round(v, 6) if isinstance(v, float) else v) for k, v in fila.items()}
+                                     for fila in vector_a_registros(r)])
     _csv(RES / "personas.csv", [
         {"persona": x.id, "llegada": round(x.llegada, 6), "inicio": None if x.inicio is None else round(x.inicio, 6),
          "fin": None if x.fin is None else round(x.fin, 6),
@@ -138,7 +140,7 @@ def main(argv=None):
           f"  ({r.tiempo_deslizamiento * 60:.1f} s)   [exacto: {t_ex:.4f} min]")
     print(f" Personas llegadas / atendidas : {s['personas_llegadas']} / {s['personas_atendidas']}")
     print(f" Limpiezas realizadas          : {s['limpiezas_realizadas']}   Cortes de 45': {s['cortes_45']}"
-          f" (bloquearon a alguien: {s['cortes_45_que_bloquearon_a_alguien']})")
+          f" (demoraron a alguien: {s['cortes_45_que_demoraron_a_alguien']})")
     print("-" * 66)
     print(f" COLA MÁXIMA                   : {s['cola_maxima']} personas (reloj {s['reloj_cola_maxima_min']:.2f} min)")
     print(f" ESPERA MÁXIMA EN COLA         : {s['espera_maxima_min']:.4f} min = {minutos_a_mmss(r.espera_maxima)}"

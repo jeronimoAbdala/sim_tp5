@@ -457,16 +457,18 @@ def hoja_vector(wb):
     ws["A1"] = "Vector de estado - simulación por eventos discretos (Python, semilla 2026, mismos RND)"
     ws["A1"].font = F_TITULO
     ws["A2"] = ("Generado por simular.py -> resultados/vector_estado.csv. Una fila por evento: llegada, fin de "
-                "deslizamiento, corte de 45', suspensión de limpieza y fin de limpieza. Valores (no fórmulas).")
+                "deslizamiento, corte de 45 min y su fin, suspensión, inicio y fin de limpieza. Valores (no fórmulas).")
     ws["A2"].font = F_NOTA
     cols = list(filas[0].keys())
-    anchos = {"Evento": 18, "Detalle": 46, "Estado alfombra": 30, "Espera de quien inicia": 16}
+    texto = ("Evento", "Detalle", "Alfombra · Estado", "Persona · Estado")
+    anchos = {"Evento": 18, "Detalle": 60, "Alfombra · Estado": 26}
     encabezado(ws, 4, cols, [anchos.get(c, 11) for c in cols])
-    fill_ev = {"Suspensión limpieza": FILL_LIMP, "Fin limpieza": FILL_LIMP, "Corte 45'": FILL_GRIS}
+    fill_ev = {"Suspensión limpieza": FILL_LIMP, "Inicio limpieza": FILL_LIMP, "Fin limpieza": FILL_LIMP,
+               "Corte 45 min": FILL_GRIS, "Fin corte 45 min": FILL_GRIS}
     for i, fila in enumerate(filas, start=5):
         for j, cname in enumerate(cols, start=1):
             v = fila[cname]
-            c = ws.cell(i, j, num(v) if cname not in ("Evento", "Detalle", "Estado alfombra", "Espera de quien inicia") else (v or None))
+            c = ws.cell(i, j, num(v) if cname not in texto else (v or None))
             c.font = F_NORMAL
             if isinstance(c.value, float):
                 c.number_format = "0.0000"

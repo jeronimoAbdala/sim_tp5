@@ -21,6 +21,7 @@
 9. [La solución en Python](#9-la-solución-en-python)
 10. [Cómo resolví la actividad (proceso de trabajo)](#10-cómo-resolví-la-actividad-proceso-de-trabajo)
 11. [Conclusiones](#11-conclusiones)
+12. [La aplicación (frontend Streamlit + backend Python)](#12-la-aplicación-frontend-streamlit--backend-python)
 
 ---
 
@@ -123,13 +124,28 @@ atendidos.
 
 ### 4.2 Eventos
 
+La agenda de eventos es una cola de prioridad (`heapq`): siempre se procesa el evento de menor
+tiempo. Cada vez que se tira un RND, el tiempo que sale de la distribución **se suma al reloj** y
+ese instante se agenda.
+
 | Evento | Qué hace |
 |--------|----------|
-| **Llegada** | Agenda la próxima llegada (`reloj + TEL`). La persona entra a la cola y, si la alfombra está libre y no hay suspensión, empieza a bajar (espera 0). |
-| **Fin de deslizamiento** | Libera la alfombra. Si había corte de 45' se levanta. Si había una limpieza pendiente, **empieza la limpieza** (fin = reloj + 15). Si no, baja el primero de la cola. |
-| **Corte 45'** | Agenda el próximo corte (+45). Si hay alguien bajando, suspende las tiradas hasta que termine. |
-| **Suspensión limpieza** | Agenda la próxima (+240). Si nadie baja, empieza la limpieza ya; si alguien baja, queda pendiente. |
-| **Fin de limpieza** | Reanuda las tiradas: baja el primero de la cola. |
+| **Inicio** (t = 0) | Tira el primer RND, calcula TEL = a + RND·(b − a) y agenda la primera llegada en 0 + TEL. Agenda el primer corte (45), la primera suspensión de limpieza (240) y el fin de la simulación (2400). |
+| **Llegada persona** | Tira un RND y agenda la próxima llegada (`reloj + TEL`). La persona entra a la cola y, si la alfombra está libre y no hay suspensión, sube enseguida (espera 0) y se agenda su fin de deslizamiento (`reloj + 0,76`). |
+| **Fin deslizamiento** | Libera la alfombra. Si había una limpieza pendiente agenda **Inicio limpieza** en ese mismo instante; si había un corte activo agenda **Fin corte 45 min**. Si no hay suspensión, sube el primero de la cola. |
+| **Corte 45 min** | Agenda el próximo corte (+45). Si alguien está bajando, suspende las tiradas hasta que termine. Si nadie baja, no tiene efecto. |
+| **Fin corte 45 min** | Levanta el corte y sube el primero de la cola. |
+| **Suspensión limpieza** | Agenda la próxima (+240) y suspende las tiradas. Si nadie baja, agenda **Inicio limpieza** en ese mismo instante; si alguien baja, la limpieza queda pendiente. |
+| **Inicio limpieza** | Agenda **Fin limpieza** en `reloj + 15`. |
+| **Fin limpieza** | Reanuda las tiradas: sube el primero de la cola. |
+| **Fin simulación** (2400) | Cierra la corrida. |
+
+**Empates.** Si dos eventos caen en el mismo instante se procesan en este orden: Fin limpieza →
+Fin deslizamiento → Inicio limpieza → Fin corte 45 min → Suspensión limpieza → Corte 45 min →
+Llegada persona → Fin simulación. Un caso real: en 495 min termina una limpieza y cae un corte
+(495 = 11 × 45). Primero sube P160 (fin de limpieza) y después el corte lo encuentra bajando y
+suspende las tiradas hasta 495,76, cuando P160 termina. Con el orden inverso el corte no habría
+tenido efecto (nadie bajaba) y P160 habría subido igual en 495: el resultado es el mismo.
 
 ### 4.3 Diagrama del ciclo de la alfombra
 
@@ -153,28 +169,38 @@ atendidos.
 ### 4.4 Extracto del vector de estado
 
 Primera limpieza de la corrida principal (vector completo: [`resultados/vector_estado.csv`](../resultados/vector_estado.csv),
-1671 eventos; también en la hoja *Vector_estado* del Excel):
+1685 filas; también en la app, en la hoja *Vector_estado* del Excel y en el CSV que descarga la app):
 
-| N° | Evento | Reloj | Estado alfombra | Cola | Comentario |
+| Fila | Evento | Reloj | Estado alfombra | Cola | Comentario |
 |---:|--------|------:|-----------------|-----:|------------|
 | 163 | Fin deslizamiento | 238,136 | Libre | 0 | P79 termina de bajar |
-| 164 | Suspensión limpieza | 240,000 | En limpieza | 0 | nadie bajando → limpia ya, fin 255,00 |
-| 165 | Llegada | 240,440 | En limpieza | 1 | P80 espera |
-| 166 | Llegada | 243,429 | En limpieza | 2 | |
-| 167 | Llegada | 246,395 | En limpieza | 3 | |
-| 168 | Llegada | 249,356 | En limpieza | 4 | |
-| 169 | Llegada | 252,279 | En limpieza | **5** | **cola máxima** |
-| 170 | Fin limpieza | 255,000 | Ocupada | 4 | P80 baja: espera **14,5597** (máxima) |
-| 171 | Llegada | 255,304 | Ocupada | 5 | |
-| 172 | Fin deslizamiento | 255,760 | Ocupada | 4 | P81 baja (esperó 12,33) |
+| 164 | Suspensión limpieza | 240,000 | Suspendida (espera vaciado) | 0 | nadie bajando → la limpieza empieza ya |
+| 165 | Inicio limpieza | 240,000 | En limpieza | 0 | fin de limpieza = 240 + 15 = 255 |
+| 166 | Llegada persona | 240,440 | En limpieza | 1 | P80 hace cola |
+| 167 | Llegada persona | 243,429 | En limpieza | 2 | |
+| 168 | Llegada persona | 246,395 | En limpieza | 3 | |
+| 169 | Llegada persona | 249,356 | En limpieza | 4 | |
+| 170 | Llegada persona | 252,279 | En limpieza | **5** | **cola máxima** |
+| 171 | Fin limpieza | 255,000 | Ocupada | 4 | P80 sube: espera **14,5597** (máxima) |
+| 172 | Llegada persona | 255,304 | Ocupada | 5 | |
+| 173 | Fin deslizamiento | 255,760 | Ocupada | 4 | P80 termina; P81 sube (esperó 12,33) |
 | … | … | … | … | … | la cola se vacía de a una persona cada 0,76 min |
 
 Ejemplo de limpieza demorada (semilla 1): a los 240 min P80 está bajando; la suspensión queda
 pendiente y **la limpieza empieza a los 240,594** (cuando P80 termina) y termina a los 255,594.
 
-Ejemplo de corte de 45' (corrida principal, 495 min): termina una limpieza y en el mismo instante
-cae un corte con P160 bajando; las tiradas quedan suspendidas hasta 495,76, que es justo cuando
-P160 termina… que es lo mismo que habría pasado sin el corte.
+Ejemplo de corte de 45 min (corrida principal, filas 339–343):
+
+| Fila | Evento | Reloj | Estado alfombra | Cola | Comentario |
+|---:|--------|------:|-----------------|-----:|------------|
+| 339 | Fin limpieza | 495,000 | Ocupada | 4 | P160 sube |
+| 340 | Corte 45 min | 495,000 | Suspendida por corte | 4 | P160 está bajando: se suspenden las tiradas |
+| 341 | Llegada persona | 495,640 | Suspendida por corte | 5 | P165 hace cola |
+| 342 | Fin deslizamiento | 495,760 | Suspendida por corte | 5 | P160 termina: nadie baja |
+| 343 | Fin corte 45 min | 495,760 | Ocupada | 4 | P161 sube (esperó 12,07) |
+
+Las tiradas quedan suspendidas hasta 495,76, justo cuando P160 termina: lo mismo que habría pasado
+sin el corte, porque con un solo carril P161 igual tenía que esperar.
 
 ## 5. Paso 3 – Resultados
 
@@ -350,19 +376,25 @@ máxima**, y el máximo de la columna O (válida) es la espera máxima.
 
 ```
 src/alfombra_magica/
-├── parametros.py    # dataclass con todos los datos del problema
-├── integracion.py   # Euler, RK4 y solución analítica
-├── simulacion.py    # simulación por eventos discretos + vector de estado
-├── por_persona.py   # resolución fila-por-persona (validación / lógica del Excel)
-├── montecarlo.py    # réplicas independientes
-└── graficos.py      # gráficos PNG
-simular.py           # CLI: genera todo en resultados/
-generar_excel.py     # construye excel/alfombra_magica.xlsx
+├── parametros.py      # dataclass con todos los datos del problema (incluye los coeficientes de la EDO)
+├── distribuciones.py  # GeneradorRND (semilla, 4 decimales), uniforme, muestras de TEL y prueba χ²
+├── modelos.py         # Persona, FilaVector, Metricas, nombres de eventos y orden de empates
+├── integracion.py     # Euler, RK4 y solución analítica (coeficientes configurables)
+├── motor.py           # motor por eventos con agenda heapq + vector de estado
+├── simulacion.py      # fachada (mantiene los imports de simular.py, el Excel y los tests)
+├── tablas.py          # vector de estado -> DataFrame y CSV para LibreOffice
+├── por_persona.py     # resolución fila-por-persona (validación / lógica del Excel)
+├── montecarlo.py      # réplicas independientes
+└── graficos.py        # gráficos (PNG para la documentación y figuras para la app)
+app.py                 # frontend Streamlit (sección 12)
+verificar_proyecto.py  # suite de autocontrol (sección 12.6)
+simular.py             # CLI: genera todo en resultados/
+generar_excel.py       # construye excel/alfombra_magica.xlsx
 ```
 
-El corazón es el bucle de eventos de `simulacion.py`: en cada iteración busca el próximo evento
-(mínimo entre próxima llegada, fin de deslizamiento, próximo corte, próxima limpieza y fin de
-limpieza), avanza el reloj, actualiza el estado y registra una fila del vector de estado.
+El corazón es el bucle de `motor.py`: saca de la agenda (`heapq.heappop`) el evento de menor
+tiempo, avanza el reloj, actualiza el estado, agenda los eventos que se generan (`heapq.heappush`
+con `reloj + tiempo`) y registra una fila del vector de estado.
 
 ## 10. Cómo resolví la actividad (proceso de trabajo)
 
@@ -387,6 +419,9 @@ limpieza), avanza el reloj, actualiza el estado y registra una fila del vector d
 9. **Análisis teórico** (sección 6) para explicar los resultados y obtener las cotas (espera < 15,
    cola ≤ 6).
 10. **Documentación** (este archivo y el README) y repositorio con git.
+11. **Aplicación**: el motor pasó a una agenda con `heapq` y eventos con nombres en castellano, y se
+    le sumó un frontend en Streamlit. Antes de seguir comprobé que el motor nuevo da, persona por
+    persona, los mismos inicios que el anterior en 200 semillas (sección 12.7).
 
 ## 11. Conclusiones
 
@@ -397,3 +432,120 @@ limpieza), avanza el reloj, actualiza el estado y registra una fila del vector d
 * El tiempo de deslizamiento (0,76 min por Euler, 0,72 exacto) es muy chico frente a las llegadas
   cada 3', por lo que el sistema está casi siempre libre: **toda la cola es consecuencia de las
   limpiezas de 4 hs**. El corte de cada 45' no demora a nadie si la alfombra es de un solo carril.
+
+## 12. La aplicación (frontend Streamlit + backend Python)
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+En Windows (PowerShell), antes de correr scripts que imprimen caracteres especiales:
+`$env:PYTHONIOENCODING='utf-8'` (la verificación ya fuerza UTF-8 por su cuenta).
+
+### 12.1 Barra lateral (parámetros)
+
+| Grupo | Parámetros |
+|-------|------------|
+| Llegadas | media (min) y desvío ± (seg); debajo se muestra la U(a; b) que resulta |
+| Alfombra y deslizamiento | largo (m), coeficientes a, b, c de dX/dt = a·X² + b·X + c, método (Euler o Runge-Kutta 4) y paso h |
+| Suspensiones | intervalo del corte (45), intervalo de la limpieza (240) y duración (15) |
+| Corrida | horizonte en horas (40 hs = 2400 min) y semilla (0 = aleatoria; la que se usó queda en el resumen) |
+| Muestras y réplicas | cantidad de TEL a generar, intervalos de la prueba χ² y cantidad de réplicas |
+
+Si cambiás un parámetro después de simular, aparece el aviso **«Resultados desactualizados»**
+hasta que vuelvas a presionar *Ejecutar simulación*.
+
+### 12.2 Botones
+
+* **Ejecutar simulación**: corre una simulación de todo el horizonte con la semilla elegida.
+* **Generar muestras**: genera N tiempos entre llegadas con la misma fórmula del modelo y los
+  compara con la U(a; b) teórica: histograma con la densidad teórica, media y varianza de la
+  muestra contra las teóricas ((a+b)/2 y (b−a)²/12) y prueba χ² con α = 0,05.
+* **Ejecutar réplicas** (pestaña *Réplicas*): repite la simulación con semillas consecutivas.
+* **Descargar CSV** (pestaña *Vector de estado*): `alfombra_magica.csv` con el vector completo,
+  separador `;`, coma decimal y BOM UTF-8, para abrir directo en LibreOffice Calc.
+
+### 12.3 Resumen general (tarjetas)
+
+| Tarjeta | Cómo se calcula |
+|---------|-----------------|
+| Cola máxima (personas) | máximo de la columna *Cola* después de cada evento; se informa el reloj en que se alcanzó y en qué limpieza |
+| Espera máxima en cola (min y min:seg) | máximo de `inicio del deslizamiento − hora de llegada`, entre quienes subieron; se informa la persona |
+| Personas llegadas / atendidas | llegadas dentro del horizonte / personas que **terminaron** de bajar; al cierre se informa cuántas quedan en cola y en la alfombra |
+| Limpiezas realizadas | cantidad de eventos *Inicio limpieza* |
+| Cortes de 45 min | cantidad de cortes, cuántos encontraron a alguien bajando y cuántos **demoraron** a alguien (una persona que podía subir y no subió sólo por el corte) |
+| Tiempo de deslizamiento | el que usa la simulación, más Euler, RK4 y la solución exacta con el h elegido |
+
+Debajo de las tarjetas, un texto aclara el horizonte (40 hs = 2400 min) y que la cola se forma
+durante las limpiezas.
+
+### 12.4 Vector de estado (columnas)
+
+Una fila por evento, paginada de a 300 filas. Cada columna numérica se colorea con
+`background_gradient` dentro de la página visible (verde = menor, rojo = mayor; con
+`cmap="RdYlGn_r"`, porque la paleta `RdYlGn` sin invertir pinta de rojo el menor). *Evento* y los
+estados tienen un color por categoría. Se puede filtrar por tipo de evento.
+
+| Columna | Significado |
+|---------|-------------|
+| Fila · Evento · Reloj (min) | número de fila, nombre del evento e instante en que ocurre |
+| Llegada · RND | RND tirado en esta fila (sólo en *Inicio* y *Llegada persona*) |
+| Llegada · Tiempo entre llegadas (min) | TEL = a + RND·(b − a) |
+| Llegada · Próxima llegada (min) | reloj + TEL (se arrastra hasta la próxima llegada) |
+| Deslizamiento · Tiempo (min) | tiempo de deslizamiento (0,76) cuando alguien sube en este evento |
+| Deslizamiento · Fin deslizamiento (min) | reloj + tiempo de deslizamiento de quien está bajando |
+| Próximo corte 45' (min) | próxima marca de corte (45, 90, 135…) |
+| Próxima limpieza (min) | próxima marca de limpieza (240, 480…) |
+| Fin limpieza (min) | inicio de la limpieza + 15, mientras dura |
+| Alfombra · Estado | Libre · Ocupada · Suspendida por corte · Suspendida (espera vaciado para limpiar) · En limpieza |
+| Alfombra · Cola (personas) | personas esperando (no cuenta a quien está bajando) |
+| Acum. · Personas atendidas | personas que terminaron de bajar |
+| Acum. · Espera acumulada (min) | suma de las esperas de quienes ya subieron |
+| Acum. · Cola máxima (personas) | máximo de la cola hasta esta fila |
+| Acum. · Espera máxima (min) | máxima espera hasta esta fila |
+| Persona · Nº, Estado, Hora de llegada | la persona del evento: la que llega, la que termina de bajar o la que sube al terminar una suspensión |
+| Persona · Tiempo en el sistema (min) | reloj − llegada (si ya terminó: fin − llegada) |
+| Persona · Espera acumulada (min) | espera en cola de esa persona hasta este reloj |
+| Detalle | qué pasó, con las cuentas (por ejemplo `240,4403 + 2,9888 = 243,4291`) |
+
+Debajo, **Objetos temporales en una fila** muestra todas las personas que están en el sistema en
+el instante de la fila elegida (Nº, estado, llegada, tiempo en el sistema y espera).
+
+### 12.5 Otras pestañas
+
+* **Gráficos**: cola en el tiempo con las limpiezas marcadas en gris, el detalle de la limpieza
+  donde se alcanzó la cola máxima y la espera de cada persona (la máxima, destacada).
+* **Deslizamiento (Euler / RK4)**: tabla de Euler (t, X, dX/dt, t + h, X(t + h)) con la fila en
+  que se llega a 120 m, gráfico de X(t) y, si se eligió RK4, la tabla con k1…k4.
+* **Réplicas**: frecuencia de la cola máxima y distribución de la espera máxima, con media, desvío,
+  IC 95 % de la media y rango.
+
+### 12.6 Verificación (`python verificar_proyecto.py`)
+
+| Control | Qué comprueba |
+|---------|---------------|
+| Compilación | todos los `.py` compilan |
+| Determinismo | la misma semilla da la misma cantidad de eventos y el mismo resumen; una semilla aleatoria registrada se puede repetir |
+| Conservación | llegadas = atendidas + en cola + en la alfombra al cierre (10 semillas × 4 horizontes, algunos que cortan en plena limpieza) |
+| Solución de Excel | semilla 2026 → cola máxima 5 (a los 252,28 min) y espera máxima 14,5597, igual que la planilla |
+| Validación cruzada | inicios idénticos al algoritmo fila-por-persona del Excel en 40 semillas |
+| Suspensiones | nadie sube durante una limpieza ni con un corte activo (por intervalos y por el vector de estado), un solo carril, la limpieza empieza en su marca o cuando alguien termina |
+| Deslizamiento | Euler h = 0,01 → 0,76 min; exacto → 0,7191 min |
+| Sin duplicados | sin eventos repetidos, reloj que nunca retrocede, una llegada y un fin por persona |
+| Fila Inicio | registra el RND y el TEL de la primera llegada; en cada llegada próxima = reloj + TEL |
+| CSV | BOM, `;` y coma decimal |
+| pytest | las 10 pruebas de `tests/` |
+| AppTest | prueba de punta a punta: botones seleccionados por su texto, simulación, muestras, aviso de desactualizado, paginación, filtro, réplicas y RK4, con 0 excepciones |
+
+Al final borra las carpetas `__pycache__`.
+
+### 12.7 Qué cambió respecto de la versión anterior
+
+Nada en los resultados: semilla 2026 → cola máxima 5 personas (252,28 min), espera máxima
+14,5597 min (P80), deslizamiento 0,76 min por Euler. El motor nuevo se comparó con el anterior en
+200 semillas: los mismos inicios para cada persona. Cambió la presentación: el vector tiene más
+filas (1685 en lugar de 1671) porque *Inicio limpieza* y *Fin corte 45 min* ahora son eventos
+propios, y *Personas atendidas* cuenta a quienes terminaron de bajar (antes contaba a quienes
+subían). En el modo de sensibilidad «varias personas a la vez», el contador de cortes que
+demoraron a alguien ahora cuenta cortes distintos y no eventos.

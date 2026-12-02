@@ -45,7 +45,7 @@ class FilaPersona:
 
 
 def simular_por_persona(rnds: list[float], p: Parametros = Parametros()) -> list[FilaPersona]:
-    t_desl = tiempo_deslizamiento(p.metodo_integracion, p.largo_alfombra, p.paso_h)
+    t_desl = tiempo_deslizamiento(p.metodo_integracion, p.largo_alfombra, p.paso_h, p.coeficientes)
     filas: list[FilaPersona] = []
     llegada_prev, inicio_prev, fin_prev = 0.0, -math.inf, 0.0
     for n, rnd in enumerate(rnds, start=1):

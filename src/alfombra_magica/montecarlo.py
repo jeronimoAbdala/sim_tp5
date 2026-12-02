@@ -36,10 +36,17 @@ class ResumenReplicas:
         }
 
 
-def replicar(p: Parametros = Parametros(), replicas: int = 1000, semilla_base: int = 1) -> ResumenReplicas:
+def replicar(p: Parametros = Parametros(), replicas: int = 1000, semilla_base: int = 1,
+             progreso=None) -> ResumenReplicas:
+    """Corre `replicas` simulaciones con semillas semilla_base, semilla_base + 1, …
+
+    `progreso(i, total)` (opcional) se llama después de cada réplica.
+    """
     colas, esperas = [], []
     for r in range(replicas):
         res = simular(p, semilla=semilla_base + r, guardar_vector=False)
         colas.append(res.cola_maxima)
         esperas.append(res.espera_maxima)
+        if progreso is not None:
+            progreso(r + 1, replicas)
     return ResumenReplicas(replicas, colas, esperas)
