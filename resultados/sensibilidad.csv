@@ -1,0 +1,11 @@
+modo,metodo,h,t_deslizamiento_min,cola_max_corrida,espera_max_corrida_min,cola_max_moda_300rep,cola_max_absoluta_300rep,espera_max_media_300rep,espera_max_maxima_300rep
+un_pasajero,euler,0.1,1.0,5,14.5597,5,6,14.5881,14.9996
+un_pasajero,euler,0.01,0.76,5,14.5597,5,6,14.5818,14.9996
+un_pasajero,euler,0.001,0.723,5,14.5597,5,6,14.581,14.9996
+un_pasajero,rk4,0.01,0.72,5,14.5597,5,6,14.5809,14.9996
+un_pasajero,analitico,-,0.7191,5,14.5597,5,6,14.5809,14.9996
+simultaneo,euler,0.1,1.0,5,14.5597,5,6,14.5881,14.9996
+simultaneo,euler,0.01,0.76,5,14.5597,5,6,14.5818,14.9996
+simultaneo,euler,0.001,0.723,5,14.5597,5,6,14.581,14.9996
+simultaneo,rk4,0.01,0.72,5,14.5597,5,6,14.5809,14.9996
+simultaneo,analitico,-,0.7191,5,14.5597,5,6,14.5809,14.9996

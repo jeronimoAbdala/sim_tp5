@@ -1,0 +1,62 @@
+"""Contadores y acumuladores de la simulación (de acá salen las respuestas)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .persona import Persona
+
+
+@dataclass
+class Contadores:
+    llegadas: int = 0
+    iniciadas: int = 0           # personas que subieron a la alfombra
+    atendidas: int = 0           # personas que terminaron de bajar
+    espera_acumulada: float = 0.0
+    espera_maxima: float = 0.0
+    persona_espera_maxima: int | None = None
+    cola_maxima: int = 0
+    reloj_cola_maxima: float = 0.0
+    area_cola: float = 0.0       # ∫ cola dt, para la cola promedio en el tiempo
+    limpiezas: int = 0
+    cortes_45: int = 0
+    cortes_45_activos: int = 0          # cortes que encontraron a alguien bajando
+    cortes_45_que_bloquearon: int = 0   # cortes que demoraron a alguien que podía subir
+
+    @property
+    def espera_promedio(self) -> float:
+        return self.espera_acumulada / self.iniciadas if self.iniciadas else 0.0
+
+    def contar_llegada(self) -> None:
+        self.llegadas += 1
+
+    def contar_inicio(self, persona: Persona) -> None:
+        """Al subir: se acumula la espera y se actualiza la espera máxima."""
+        espera = persona.inicio - persona.llegada
+        self.espera_acumulada += espera
+        self.iniciadas += 1
+        if espera > self.espera_maxima + 1e-12:
+            self.espera_maxima = espera
+            self.persona_espera_maxima = persona.id
+
+    def contar_fin(self) -> None:
+        self.atendidas += 1
+
+    def acumular_area_cola(self, largo_cola: int, intervalo: float) -> None:
+        self.area_cola += largo_cola * intervalo
+
+    def actualizar_cola_maxima(self, largo_cola: int, reloj: float) -> None:
+        if largo_cola > self.cola_maxima:
+            self.cola_maxima = largo_cola
+            self.reloj_cola_maxima = reloj
+
+    def contar_limpieza(self) -> None:
+        self.limpiezas += 1
+
+    def contar_corte(self, alguien_bajando: bool) -> None:
+        self.cortes_45 += 1
+        if alguien_bajando:
+            self.cortes_45_activos += 1
+
+    def contar_corte_que_bloqueo(self) -> None:
+        self.cortes_45_que_bloquearon += 1
